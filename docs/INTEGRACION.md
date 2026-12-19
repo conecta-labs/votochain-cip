@@ -1,803 +1,337 @@
-# VotoChain CIP — Integración Blockchain (Carril 3)
+# VotoChain CIP — Contrato de integración (Frontend · Backend · Blockchain)
 
-> **Versión de interfaz: `1.0.0`** (congelada para el MVP).
-> Responsable: Carril 3 — Solidity + Hardhat. Fuente de verdad del código: `contracts/`.
-> Este documento es el contrato de integración para `frontend/` y `backend/`.
-> Cualquier cambio de ABI, eventos o errores debe notificarse a los otros carriles y actualizar
-> `contracts/exports/abi/*.json`, `contracts/exports/deployments/localhost.json`, los tests y este documento.
+> **Estado:** documento común conciliado entre carriles. La interfaz blockchain está en
+> **v1.0.0** (congelada para el MVP) y publicada en `contracts/exports/`.
+> Cualquier cambio de ABI, eventos, API o reglas debe notificarse a los tres carriles y reflejarse en
+> este documento, [`openapi.yaml`](openapi.yaml), [`INTEGRACION_BACKEND.md`](INTEGRACION_BACKEND.md),
+> [`INTEGRACION_BLOCKCHAIN.md`](INTEGRACION_BLOCKCHAIN.md) y `contracts/exports/`.
 
-Estado de la entrega:
+Documentos de referencia:
 
-- Contratos compilados y probados localmente (47 tests).
-- Despliegue local reproducible en Hardhat (`chainId 31337`) + seed demo publicados en `contracts/exports/`.
-- **No** se ha desplegado en testnet ni VPS. La configuración de testnet está preparada por variables
-  de entorno y protegida con confirmación explícita.
-- No se modificó `frontend/`, `backend/` ni `deploy/`.
+| Documento | Contenido |
+|---|---|
+| [`INTEGRACION.md`](INTEGRACION.md) | Este documento: acuerdos comunes de los tres carriles. |
+| [`INTEGRACION_BLOCKCHAIN.md`](INTEGRACION_BLOCKCHAIN.md) | Anexo Carril 3: ABI final, tuplas, eventos, errores, MetaMask EIP-1193 (§1.1), conciliación con el baseline del backend (§12), testnet. |
+| [`INTEGRACION_BACKEND.md`](INTEGRACION_BACKEND.md) | Anexo Carril 2: auth, vinculación de billetera, operaciones on-chain, sync y worker. |
+| [`openapi.yaml`](openapi.yaml) | Esquema máquina-legible de la API FastAPI (`/api/v1`). |
+| [`../contracts/README.md`](../contracts/README.md) | Operación local: deploy, seed, MetaMask 31337, cuentas de prueba, tests y limitaciones. |
 
 ---
 
-## 1. Resumen rápido (TL;DR)
+## 0. Requisito obligatorio: MetaMask como única billetera/firmante (EIP-1193)
 
-| Elemento | Valor local |
+- **Única billetera/firmante del MVP:** MetaMask mediante EIP-1193 (`window.ethereum`). No se usan
+  billeteras simuladas ni cuentas "demo" locales en Angular, ni claves privadas en Angular, backend o
+  repositorio. El backend nunca pide ni recibe clave privada, frase semilla ni `eth_sign` arbitrario.
+- **Operaciones que exigen MetaMask conectada y en la red correcta:** vincular billetera, firmar el
+  challenge de un solo uso (`personal_sign` / EIP-191), votar (`castVote`), ejecutar acciones
+  administrativas/de emisor (firma de transacciones con el calldata devuelto por el backend) y operar
+  paneles autenticados. El portal informativo puede ser público con CTA **"Conectar MetaMask"**; si el
+  docente exige conexión desde el inicio, aplicar el gate también antes de entrar al portal.
+- **Secuencia mínima:**
+  1. Detectar `window.ethereum`; si no existe, aviso claro y enlace de instalación
+     (`https://metamask.io/download/`), sin ofrecer billeteras simuladas.
+  2. `eth_requestAccounts` (manejar conexión rechazada `4001` y solicitud pendiente `-32002`).
+  3. Consultar `eth_chainId`; si no coincide con la red configurada (local Hardhat `0x7a69` = 31337 o
+     testnet por configuración), solicitar `wallet_switchEthereumChain` y, si responde `4902`,
+     `wallet_addEthereumChain` con los datos de la red. Bloquear escrituras mientras la red sea
+     incorrecta.
+  4. Mostrar dirección y red activas; escuchar `accountsChanged`, `chainChanged` y desconexión
+     (`disconnect`, `4900`/`4901`), invalidando firmas/formularios y recalculando rol/credencial.
+  5. Firmar el challenge exacto con MetaMask (`personal_sign`, un solo uso, TTL corto) y enviarlo al
+     backend (`POST /api/v1/wallet/verify`).
+  6. Las transacciones se envían firmadas por MetaMask y se espera el **recibo real** antes de mostrar
+     "confirmado"; para operaciones administrativas, el backend verifica recibo + evento + red +
+     contrato + rol antes de marcarlas `confirmed`.
+- **Manejo explícito de errores:** MetaMask no instalado, extensión bloqueada, conexión rechazada
+  (`4001`), solicitud pendiente (`-32002`), red incorrecta/no agregada (`4902`), firma rechazada
+  (`4001` / `ACTION_REJECTED`), cuenta cambiada, transacción pendiente/confirmada/fallida/reemplazada
+  (`TRANSACTION_REPLACED` en ethers v6: speed-up o cancelación) o dropped/timeout, cuenta sin rol
+  (`AccessControlUnauthorizedAccount`), cuenta sin credencial/deshabilitada/revocada
+  (`NoCredentialForWallet`, `CredentialNotValid`, `VoterNotEnabled`), doble voto (`AlreadyVoted`),
+  elección no abierta/cerrada (`ElectionNotOpen`), opción inválida (`OptionNotFound`).
+- **Demo local:** las cuentas de prueba de Hardhat se importan en MetaMask como "Cuenta importada"
+  usando las claves que imprime `npm run node`; son claves de prueba públicas **solo para la red local
+  31337**, nunca se usan en testnet/mainnet ni en producción, no se versionan y Angular/backend no
+  deben pedirlas ni almacenarlas. En testnet, claves y fondos de prueba los aporta el propietario
+  directamente en MetaMask.
+- **Detalle normativo completo (flujo, eventos, estados de transacción, tabla de errores, parámetros
+  `wallet_addEthereumChain`):** [`INTEGRACION_BLOCKCHAIN.md`](INTEGRACION_BLOCKCHAIN.md) §1.1.
+
+---
+
+## 1. Convenciones generales
+
+- **API base:** `/api/v1` (ej. `http://localhost:8080/api/v1` detrás del Nginx del frontend).
+- **Formato de error único:**
+  ```json
+  {"error": {"code": "CODIGO_ESTABLE", "message": "texto legible", "details": null}}
+  ```
+- **Autenticación:** `Authorization: Bearer <access_token>` (JWT HS256 con `exp`, `iat`, `sub`,
+  `role`, `type=access`, `jti`). El rol efectivo se lee de PostgreSQL en cada petición; el claim
+  `role` del token es informativo y no otorga permisos por sí solo.
+- **Roles:** `ADMIN_ELECTORAL`, `VOTANTE`, `PERSONERO` (personero/auditor). Sin otros roles.
+- **CORS:** orígenes explícitos por `CORS_ORIGINS`; sin cookies, sin credenciales en CORS.
+- **Sin secretos en repositorio:** ni claves privadas, ni mnemónicos, ni `.env` versionados. La cuenta
+  `ADMIN_ELECTORAL` firma las transacciones administrativas con MetaMask; el emisor de credenciales
+  (`CREDENTIAL_ISSUER_ROLE`) también firma con MetaMask (puede ser la misma cuenta en la demo local).
+- **Sin voto en el backend:** el backend no recibe, almacena ni firma selecciones electorales; el voto
+  lo envía la billetera del votante directamente al contrato.
+
+---
+
+## 2. Identificadores públicos y mapeo on-chain
+
+| Entidad | ID público (PostgreSQL/API) | On-chain (`bytes32`) |
+|---|---|---|
+| Elección | UUIDv4 aleatorio (`elections.id`) | `electionId = keccak256(utf8(id))` |
+| Cédula | UUIDv4 (`ballots.id`) | `ballotId = keccak256(utf8(id))` |
+| Lista/opción | UUIDv4 (`lists.id`) | `optionId = keccak256(utf8(id))` |
+| Participante | UUIDv4 = `colegiados.id` | `voterId = keccak256(utf8(id))` |
+| Departamento / Capítulo | UUID o código público | `keccak256(utf8(uuid))` o `keccak256(utf8(codigo_publico))` de forma **consistente** entre cédula y votante |
+| Voto en blanco | — (no es lista) | `bytes32(0)` (`0x00…00`, 32 bytes) |
+| Jurisdicción Nacional | — | `bytes32(0)` solo como `jurisdictionId` de cédula Nacional |
+
+- Regla general: `bytes32 = "0x" + keccak256(utf8(uuid_publico))` (UUID en minúsculas). Helpers:
+  `contracts/scripts/lib/ids.js` (JS) y `backend/app/core/chain_ids.py` (Python).
+- **Jurisdicciones:** el contrato solo compara igualdad entre `Ballot.jurisdictionId` y
+  `Voter.departmentId` (Departamental) o `Voter.chapterId` (Capítulo). El backend que use
+  `bytes32_from_jurisdiction_code` debe pasar **el mismo** bytes32 (keccak del código, p. ej. `LIMA`,
+  `CAP_LIMA_CENTRO`) en `createBallot` y en `registerVoter`; `bytes32(0)` se usa únicamente como
+  `jurisdictionId` de la cédula Nacional y nunca como `departmentId`/`chapterId` de un votante. El seed
+  demo usa UUIDs hasheados. No mezclar reglas entre ambos lados.
+- Nunca se envía a cadena DNI, nombre, correo, código CIP ni hash simple de ellos. Los DNI `0000000X`,
+  nombres y jurisdicciones son ficticios. El SBT no tiene URI ni metadatos (`tokenURI` devuelve `""`).
+- `scope` de cédula como `uint8`: `0 = Nacional`, `1 = Departamental`, `2 = Capitulo`.
+
+---
+
+## 3. Estados, fuente de verdad y sincronización
+
+Estados de elección en el contrato (`uint8`): `Preparacion (0) → Abierta (1) → Cerrada (2)`, sin
+retorno, sin reapertura y **sin estado `Proclamada`**. Transiciones: `openElection` (Preparación →
+Abierta; exige ≥ 1 cédula, ≥ 1 votante registrado y ≥ 1 opción por cédula) y `closeElection` (Abierta →
+Cerrada).
+
+| Concepto | Fuente de verdad | Uso en PostgreSQL/API |
+|---|---|---|
+| Estado de elección | Contrato (`getElectionState(electionId)` → `uint8`) | `elections.chain_status` = caché de la última lectura; `GET .../status` devuelve `source:"chain"` o `source:"cache", stale:true` si el RPC falla |
+| Registro/habilitación del votante | Contrato (`isVoterRegistered`, `isVoterEnabled`) | Proyección tras confirmar `VoterRegistered` / `VoterEnabledChanged` |
+| Credencial / elegibilidad para votar | Contrato/SBT (`hasValidCredential`, `getCredential`, `canVote(electionId, wallet, ballotId)`) | `roll_entries.credential_status` y proyección de habilitación tras confirmar emisión/revocación |
+| Conteo / resultados | Contrato (`getBallotTally`, `getOptionVotes`, `getBallotBlankVotes`, `getBallotTotalVotes`) | **No se almacenan**; `GET .../results` hace `eth_call` en vivo (503 si no hay cadena) |
+| Metadatos, identidad, padrón (intención) | PostgreSQL | CRUD administrativo |
+| Eventos de auditoría | Contrato (logs) | `chain_events` = proyección local **no autoritativa** con `tx_hash + log_index + block_number` |
+
+Estados de sincronización de operaciones: `pending` → `confirmed` | `failed` (reintentos idempotentes
+con backoff; ver `INTEGRACION_BACKEND.md`). Una operación solo se marca `confirmed` tras recibo con
+`status == 1`, evento esperado del contrato correcto, `chainId` correcto, confirmaciones suficientes y
+verificación de rol. Nunca mostrar habilitación, credencial, acción administrativa ni voto como
+confirmados antes del recibo real.
+
+---
+
+## 4. Interfaz blockchain final (ABI v1.0.0, Carril 3)
+
+### 4.1 Artefactos y dirección local
+
+| Elemento | Valor |
 |---|---|
-| Red | Hardhat local (`localhost`) |
-| chainId | `31337` (`0x7a69`) |
-| RPC | `http://127.0.0.1:8545` |
 | `VotoChainCredential` (SBT ERC-721 + ERC-5192) | `0x5FbDB2315678afecb367f032d93F642f64180aa3` (bloque 1) |
 | `VotoChainElection` (proceso electoral) | `0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512` (bloque 2) |
-| ABI electoral | `contracts/exports/abi/VotoChainElection.json` |
-| ABI credencial | `contracts/exports/abi/VotoChainCredential.json` |
-| Manifiesto de despliegue | `contracts/exports/deployments/localhost.json` |
-| Escenario demo (UUIDs, cuentas, resultados) | `contracts/exports/demo-seed.json` |
-| Guía de operación local | `contracts/README.md` |
+| Red local | Hardhat `localhost`, chainId `31337` (`0x7a69`), RPC `http://127.0.0.1:8545` |
+| ABI | `contracts/exports/abi/VotoChainElection.json`, `contracts/exports/abi/VotoChainCredential.json` (objetos con `.abi`) |
+| Manifiesto | `contracts/exports/deployments/localhost.json` |
+| Escenario demo | `contracts/exports/demo-seed.json` (UUID ↔ bytes32, cuentas, votos y resultados) |
 
-Puntos clave para integrar:
+Para el backend local: `CONTRACT_ADDRESS=0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512`,
+`CONTRACT_ABI_PATH=../contracts/exports/abi/VotoChainElection.json` (relativo a `backend/` al ejecutar
+desde ahí) o copiar el export a `backend/abi/`. `CHAIN_ADMIN_ROLE` vacío ya usa
+`keccak256("ADMIN_ELECTORAL")`, que coincide con el contrato.
 
-1. **Formato del ABI exportado**: objeto JSON con `abi` (array), además de `contractName`, `abiVersion`,
-   `compiler`, `evmVersion`, `bytecode` y `deployedBytecode`. Se consume como `archivo.abi`.
-2. **IDs**: `bytes32 = keccak256(utf8(uuid_publico))`. `bytes32(0)` está reservado para **voto en blanco**
-   y para la jurisdicción **Nacional** (`jurisdictionId = 0`). Nunca usar `bytes32(0)` como ID real.
-3. **Estados** (`uint8`): `0 = Preparacion`, `1 = Abierta`, `2 = Cerrada`. No existe `Proclamada`.
-4. **Roles on-chain** (`AccessControl`):
-   - `ADMIN_ELECTORAL_ROLE = keccak256("ADMIN_ELECTORAL")` (`0x8769b4...fab4`)
-   - `CREDENTIAL_ISSUER_ROLE = keccak256("CREDENTIAL_ISSUER")` (`0x513397...a1c3`)
-   - `DEFAULT_ADMIN_ROLE = 0x00...00` (administra roles; no ejecuta operaciones)
-   - `MINTER_ROLE = keccak256("MINTER_ROLE")` en el SBT (solo lo tiene `VotoChainElection`)
-   - `VOTANTE` no es rol de escritura: vota con su propia billetera si está en el padrón habilitado y
-     tiene credencial SBT activa.
-   - `PERSONERO/AUDITOR` no requiere rol: **todas las consultas son públicas** (`view`).
-5. **Voto**: la billetera del votante llama directamente a
-   `castVote(electionId, ballotId, optionId)` en `VotoChainElection`. El backend **no** recibe, firma ni
-   retransmite selecciones. `optionId = bytes32(0)` es voto en blanco.
-6. **Privacidad**: el voto es verificable pero **no secreto**. Eventos, calldata, estado y la relación
-   billetera↔selección son públicos en la cadena. No se debe afirmar anonimato ni cifrado del voto.
+Roles on-chain (`AccessControl`):
 
----
-
-## 2. Artefactos publicados y manifiesto
-
-### 2.1 Archivos
-
-```text
-contracts/exports/
-├── abi/
-│   ├── VotoChainElection.json      # ABI + bytecode (interfaz electoral)
-│   └── VotoChainCredential.json    # ABI + bytecode (SBT ERC-721/ERC-5192)
-├── deployments/
-│   └── localhost.json              # chainId, direcciones, bloques, tx hashes, roles
-└── demo-seed.json                  # escenario demo reproducible (UUIDs, ids bytes32, cuentas, votos, resultados)
-```
-
-`contracts/exports/abi/<Contrato>.json` tiene esta forma:
-
-```json
-{
-  "contractName": "VotoChainElection",
-  "sourceName": "contracts/VotoChainElection.sol",
-  "abiVersion": "1.0.0",
-  "compiler": "0.8.28",
-  "evmVersion": "cancun",
-  "abi": [ /* entradas function, event, error, constructor */ ],
-  "bytecode": "0x...",
-  "deployedBytecode": "0x..."
-}
-```
-
-- **Frontend (ethers v6)**: `import electionArtifact from '../../contracts/exports/abi/VotoChainElection.json';`
-  y `new ethers.Contract(address, electionArtifact.abi, signer)`.
-- **Backend Python**: su cargador `app/chain/abi.py` ya acepta `{"abi": [...]}`; apuntar
-  `CONTRACT_ABI_PATH` a `../contracts/exports/abi/VotoChainElection.json` (relativo a `backend/` al
-  ejecutar desde ahí) o copiar el export a `backend/abi/`.
-- `abiVersion` se incluye también en el manifiesto y en `demo-seed.json`.
-- El ABI incluye eventos y errores personalizados (`type: "event"` / `type: "error"`), por lo que
-  ethers puede decodificar `errorName`/`args` de revertidos y logs.
-
-### 2.2 Manifiesto `deployments/localhost.json`
-
-```json
-{
-  "abiVersion": "1.0.0",
-  "network": "localhost",
-  "chainId": 31337,
-  "rpcUrl": "http://127.0.0.1:8545",
-  "deployedAt": "2026-12-19T...Z",
-  "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
-  "contracts": {
-    "VotoChainCredential": { "address": "0x5FbD...0aa3", "deploymentBlock": 1, "transactionHash": "0x..." },
-    "VotoChainElection":   { "address": "0xe7f1...0512", "deploymentBlock": 2, "transactionHash": "0x..." }
-  },
-  "roles": {
-    "DEFAULT_ADMIN_ROLE": "0x0000...0000",
-    "ADMIN_ELECTORAL_ROLE": "0x8769b49b596cc7ed580cb6e4a7f5aa9c6127fb3b0562428cb28109a1074afab4",
-    "CREDENTIAL_ISSUER_ROLE": "0x5133975c38b830510f2f2cd682e844d90f1cbedf9b784fbcfeabdd6264e7a1c3",
-    "MINTER_ROLE": "0x9f2df0fed2c77648de5860a4cc508cd0818c85b8b8a1ab4ceeef8d981c8956a6"
-  },
-  "roleHolders": {
-    "defaultAdmin": "0xf39F...2266",
-    "adminElectoral": "0xf39F...2266",
-    "credentialIssuer": "0xf39F...2266",
-    "credentialMinter": "0xe7f1...0512"
-  },
-  "setupTransactions": [ /* grantRole MINTER_ROLE, ADMIN_ELECTORAL_ROLE, CREDENTIAL_ISSUER_ROLE */ ]
-}
-```
-
-- Las direcciones locales son deterministas en un nodo Hardhat nuevo (cuenta #0, nonces 0 y 1).
-- En la demo local la cuenta #0 concentra `DEFAULT_ADMIN_ROLE`, `ADMIN_ELECTORAL_ROLE` y
-  `CREDENTIAL_ISSUER_ROLE` para simplificar MetaMask. El contrato permite separar roles y los tests
-  cubren la separación (`admin` sin rol emisor no emite; `issuer` sin rol admin no configura).
-- En una testnet se pueden asignar `ADMIN_ELECTORAL_ADDRESS` y `CREDENTIAL_ISSUER_ADDRESS` distintos;
-  el manifiesto de red se genera en `contracts/exports/deployments/<red>.json` (ignorado por git para
-  redes externas).
-
-Para el backend local:
-
-```env
-CHAIN_RPC_URL=http://127.0.0.1:8545
-CHAIN_ID=31337
-CONTRACT_ADDRESS=0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512
-CONTRACT_ABI_PATH=../contracts/exports/abi/VotoChainElection.json
-# CHAIN_ADMIN_ROLE vacio usa keccak256("ADMIN_ELECTORAL"), que coincide con ADMIN_ELECTORAL_ROLE del contrato.
-```
-
-> **Aviso de conciliación con Carril 2**: `backend/abi/VotoChainElectoral.json` es un ABI provisional
-> (`"status": "baseline-propuesta-carril-2"`) con nombres en español que **no** coincide con el contrato
-> final. Ver sección 12 para el mapeo completo y los cambios necesarios en el backend. Carril 3 no
-> modificó archivos de `backend/`.
-
----
-
-## 3. Modelo de datos, IDs y jurisdicciones
-
-### 3.1 Identificadores
-
-| Concepto | Tipo on-chain | Origen off-chain |
+| Rol | Hash | Uso |
 |---|---|---|
-| Elección | `bytes32 electionId` | UUID público de `elections` |
-| Cédula | `bytes32 ballotId` | UUID público de cédulas/ballots |
-| Opción/lista | `bytes32 optionId` | UUID público de listas/opciones |
-| Votante (identidad electoral estable) | `bytes32 voterId` | UUID público del colegiado/participante |
-| Departamento | `bytes32 departmentId` | UUID público de departamento demo |
-| Capítulo | `bytes32 chapterId` | UUID público de capítulo demo |
-| Voto en blanco | `bytes32(0)` | constante, nunca es un ID |
+| `DEFAULT_ADMIN_ROLE` | `0x00…00` | Administra roles; no ejecuta operaciones electorales |
+| `ADMIN_ELECTORAL_ROLE` | `keccak256("ADMIN_ELECTORAL")` = `0x8769b4…fab4` | Configuración, padrón (Preparación), apertura y cierre |
+| `CREDENTIAL_ISSUER_ROLE` | `keccak256("CREDENTIAL_ISSUER")` = `0x513397…a1c3` | Emisión, revocación y reemplazo de billetera |
+| `MINTER_ROLE` (SBT) | `keccak256("MINTER_ROLE")` = `0x9f2df0…95a6` | Solo lo tiene `VotoChainElection` |
 
-Regla de conversión (única en todos los carriles):
+`VOTANTE` no es rol de escritura: solo puede llamar a `castVote` desde su billetera con padrón
+habilitado y credencial SBT activa. `PERSONERO/AUDITOR` no requiere rol: todas las consultas son
+públicas (`view`).
 
-```text
-bytes32 = "0x" + keccak256(utf8(uuid_publico))   # UUID en minúsculas
-```
-
-- Helper JS: `contracts/scripts/lib/ids.js` → `uuidToId(uuid)`.
-- Backend ya implementa la misma regla en `backend/app/core/chain_ids.py` (`bytes32_from_public_id`).
-- **Nunca** almacenar DNI, nombre, correo, ni hash simple de datos personales en cadena. Los UUID son
-  aleatorios/públicos. En cadena solo viajan IDs, direcciones, nombres de elección/cédula/lista y
-  conteos. El SBT no tiene URI ni metadatos (`tokenURI` devuelve `""`).
-
-### 3.2 Cédulas (`Ballot`) y jurisdicción
+### 4.2 Operaciones de escritura
 
 ```solidity
-enum BallotScope { Nacional, Departamental, Capitulo } // 0, 1, 2
+// ADMIN_ELECTORAL_ROLE (configuracion/padron solo en Preparacion)
+createElection(bytes32 electionId, string name)
+createBallot(bytes32 electionId, bytes32 ballotId, string name, uint8 scope, bytes32 jurisdictionId)
+addOption(bytes32 electionId, bytes32 ballotId, bytes32 optionId, string name)
+registerVoter(bytes32 electionId, bytes32 voterId, bytes32 departmentId, bytes32 chapterId)
+setVoterEnabled(bytes32 electionId, bytes32 voterId, bool enabled)
+setVoterJurisdiction(bytes32 electionId, bytes32 voterId, bytes32 departmentId, bytes32 chapterId)
+openElection(bytes32 electionId)
+closeElection(bytes32 electionId)
+
+// CREDENTIAL_ISSUER_ROLE
+issueCredential(bytes32 electionId, bytes32 voterId, address wallet)   // solo Preparacion
+revokeCredential(bytes32 electionId, bytes32 voterId)                  // Preparacion o Abierta
+replaceWallet(bytes32 electionId, bytes32 voterId, address newWallet)  // solo Preparacion
+
+// VOTANTE (msg.sender = billetera del votante; optionId = bytes32(0) => voto en blanco)
+castVote(bytes32 electionId, bytes32 ballotId, bytes32 optionId)
 ```
 
-| Ámbito | `scope` | `jurisdictionId` | Aplica a votantes cuyo... |
-|---|---|---|---|
-| Consejo Nacional | `0` | `bytes32(0)` (obligatorio) | (todos los registrados) |
-| Consejo Departamental / Asamblea | `1` | `departmentId` (≠ 0, obligatorio) | `voter.departmentId == ballot.jurisdictionId` |
-| Capítulo | `2` | `chapterId` (≠ 0, obligatorio) | `voter.chapterId == ballot.jurisdictionId` |
-
-- Cada cédula tiene sus propias opciones/listas (`optionId` por cédula) y admite voto en blanco implícito
-  (`bytes32(0)`), que se cuenta en `Ballot.blankVotes`, no como opción.
-- Un votante puede votar **una vez por cédula que le aplique** (p. ej., Nacional + Departamental +
-  Capítulo si su departamento y capítulo coinciden con los de las cédulas).
-- El nombre de la lista no incluye número separado: el número/nombre se guarda en `Option.name`
-  (p. ej. `"Lista 1 - Ingeniería Digital"`), definido por el backend al configurar.
-- Límites: `MAX_BALLOTS_PER_ELECTION = 16`, `MAX_OPTIONS_PER_BALLOT = 64`,
-  `MAX_NAME_LENGTH = 96` bytes UTF-8, `MAX_PAGE_SIZE = 100` (paginación de votantes).
-
-### 3.3 Identidad estable y token SBT
-
-- El voto se registra por `(electionId, voterId, ballotId)` en `_hasVoted`, **no** por `tokenId` ni por
-  billetera. Revocar y reemitir o reemplazar billetera en Preparación nunca crea una segunda identidad.
-- `tokenId` del SBT es determinista: `uint256(keccak256(abi.encode(electionId, voterId)))`. Si la
-  credencial se quema, puede volver a acuñarse con el mismo `tokenId` en otra billetera.
-- `VotoChainElection` mantiene el registro `CredentialRecord` por `(electionId, voterId)` y el mapeo
-  inverso `_walletToVoter[electionId][wallet]` solo para credenciales **activas**.
-- Una billetera solo puede tener una credencial activa por elección; un votante solo puede tener una
-  credencial activa por elección.
-
----
-
-## 4. Roles y permisos
-
-| Rol | Hash / origen | Quién firma | Operaciones |
-|---|---|---|---|
-| `DEFAULT_ADMIN_ROLE` | `0x00...00` (AccessControl) | Gobernanza / despliegue | `grantRole`, `revokeRole`, `renounceRole` en ambos contratos. No ejecuta operaciones electorales por sí solo. |
-| `ADMIN_ELECTORAL_ROLE` | `keccak256("ADMIN_ELECTORAL")` | Cuenta autorizada (MetaMask admin / backend firmante) | `createElection`, `createBallot`, `addOption`, `registerVoter`, `setVoterEnabled`, `setVoterJurisdiction` (solo Preparación); `openElection`, `closeElection`. |
-| `CREDENTIAL_ISSUER_ROLE` | `keccak256("CREDENTIAL_ISSUER")` | Cuenta emisora autorizada | `issueCredential`, `revokeCredential`, `replaceWallet`. |
-| `MINTER_ROLE` (SBT) | `keccak256("MINTER_ROLE")` | Solo el contrato `VotoChainElection` | `mint`, `revoke` del SBT. Ninguna EOA lo tiene en el despliegue. |
-| `VOTANTE` | No es rol on-chain | Billetera del votante | Único escritor posible: `castVote`. No puede configurar nada. |
-| `PERSONERO` / `AUDITOR` | No requiere rol on-chain | Cualquiera (backend aplica auth de su lado) | Solo lecturas públicas (`view`). No existe función de escritura para auditor. |
-
-- El backend debe mapear sus roles `ADMIN_ELECTORAL` → cuenta con `ADMIN_ELECTORAL_ROLE` (y emisor si
-  aplica), `VOTANTE` → billetera del colegiado con credencial activa, `PERSONERO` → solo consulta.
-- La cadena no confía en roles enviados por el frontend: cada transacción se valida contra
-  `msg.sender` y `AccessControl`.
-- Errores de autorización: `AccessControlUnauthorizedAccount(address account, bytes32 neededRole)`.
-- Para consultar roles: `hasRole(bytes32 role, address account)`; los hashes se leen con
-  `ADMIN_ELECTORAL_ROLE()`, `CREDENTIAL_ISSUER_ROLE()`, `MINTER_ROLE()` o del manifiesto.
-
----
-
-## 5. Estados y reglas de ciclo de vida
-
-### 5.1 Estados
-
-```solidity
-enum ElectionState { Preparacion, Abierta, Cerrada } // 0, 1, 2
-```
-
-Transiciones permitidas (únicas):
-
-```text
-Preparacion (0) --openElection--> Abierta (1) --closeElection--> Cerrada (2)
-```
-
-- No se puede reabrir una elección cerrada. No existe estado `Proclamada`.
-- La cadena es la fuente de verdad de estado, habilitación, credencial y conteo. El backend debe leer
-  `getElectionState(electionId)` (o `getElection`) para estado autoritativo y no asumir estado por su BD.
-- `openElection` exige: al menos 1 cédula, al menos 1 votante registrado y al menos 1 opción en cada cédula.
-
-### 5.2 Reglas por operación y estado
-
-| Operación | Preparacion (0) | Abierta (1) | Cerrada (2) | Error si no aplica |
-|---|---|---|---|---|
-| `createElection` | Sí (global, cualquier momento) | Sí | Sí | — |
-| `createBallot`, `addOption` | Sí | No | No | `ElectionNotInPreparation` |
-| `registerVoter`, `setVoterEnabled`, `setVoterJurisdiction` | Sí | No | No | `ElectionNotInPreparation` |
-| `issueCredential` (emisión/reemisión) | Sí | No | No | `ElectionNotInPreparation` |
-| `replaceWallet` | Sí | No | No | `ElectionNotInPreparation` |
-| `revokeCredential` | Sí | Sí | No | `RevocationNotAllowed` |
-| `openElection` | Sí (si cumple requisitos) | No | No | `ElectionNotInPreparation` / `NoBallots` / `NoVoters` / `BallotHasNoOptions` |
-| `closeElection` | No | Sí | No | `ElectionNotOpen` |
-| `castVote` | No | Sí | No | `ElectionNotOpen` |
-
-### 5.3 Reglas de credencial y billetera (decisión documentada)
-
-- **Emisión**: solo en Preparación; votante registrado y **habilitado**; billetera ≠ 0; sin credencial
-  activa previa para el votante ni para la billetera en esa elección.
-- **Revocación**: permitida en Preparación y Abierta; prohibida en Cerrada. Quema el SBT, limpia
-  `wallet → voterId` y marca `active = false`. **No** borra el padrón ni `hasVoted`. Si ocurre en
-  Abierta, el votante no puede volver a votar (no se permite reemitir hasta Preparación, y ya no se
-  vuelve a Preparación), pero los votos ya emitidos se conservan.
-- **Reemplazo de billetera**: solo en **Preparación** (`replaceWallet`). Quema el SBT anterior y acuña
-  uno nuevo al mismo `tokenId` en la nueva billetera; incrementa `issuanceCount`; emite
-  `CredentialRevoked` + `CredentialIssued` + `WalletReplaced`. Bloqueado en Abierta y Cerrada para
-  evitar doble voto o sustitución durante la votación.
-- **Recuperación**: si un votante pierde su billetera durante Abierta/Cerrada, **no** hay recuperación
-  en este MVP (limitación explícita). El backend puede mantener su regla más estricta de no reemplazar
-  billeteras con credencial on-chain; el contrato solo permite el reemplazo en Preparación.
-- **Deshabilitar votante**: solo en Preparación (`setVoterEnabled(false)`). No revoca la credencial; el
-  voto exige `enabled == true` **y** credencial activa. Un votante deshabilitado con credencial activa
-  falla con `VoterNotEnabled`.
-
----
-
-## 6. Flujos de escritura (quién firma qué)
-
-### 6.1 Configuración y apertura (Preparación)
-
-Cada paso es una transacción firmada por la cuenta autorizada (MetaMask o firmante controlado). El
-backend puede construir el calldata, pero **no** debe guardar claves privadas; en local/testnet la firma
-la billetera autorizada.
-
-1. `ADMIN_ELECTORAL` → `createElection(electionId, name)` → evento `ElectionCreated`.
-2. `ADMIN_ELECTORAL` → `createBallot(electionId, ballotId, name, scope, jurisdictionId)` × N (3 cédulas)
-   → `BallotCreated`.
-3. `ADMIN_ELECTORAL` → `addOption(electionId, ballotId, optionId, name)` × opciones → `OptionAdded`.
-4. `ADMIN_ELECTORAL` → `registerVoter(electionId, voterId, departmentId, chapterId)` × votantes →
-   `VoterRegistered` (queda `enabled = true`).
-5. Opcional en Preparación: `setVoterEnabled(electionId, voterId, false)` →
-   `VoterEnabledChanged`; `setVoterJurisdiction(...)` → `VoterJurisdictionUpdated`.
-6. `CREDENTIAL_ISSUER` → `issueCredential(electionId, voterId, wallet)` → `CredentialIssued`
-   (+ eventos del SBT: `Locked`, `CredentialMinted`, `Transfer(0, wallet, tokenId)`).
-7. `ADMIN_ELECTORAL` → `openElection(electionId)` → `ElectionOpened`.
-8. Votantes → `castVote(...)` desde su billetera (sección 6.3).
-9. `ADMIN_ELECTORAL` → `closeElection(electionId)` → `ElectionClosed`.
-
-### 6.2 Emisión / revocación / reemplazo
-
-- Emitir: `issueCredential(electionId, voterId, wallet)` (solo emisor, solo Preparación).
-- Revocar: `revokeCredential(electionId, voterId)` (solo emisor, Preparación/Abierta).
-- Reemplazar billetera (Preparación): `replaceWallet(electionId, voterId, newWallet)`.
-- Reemitir tras revocación en Preparación: volver a llamar `issueCredential(electionId, voterId, wallet)`
-  (misma identidad `voterId`, mismo `tokenId`, `issuanceCount` incrementa).
-
-### 6.3 Voto (billetera del votante → contrato)
-
-```solidity
-function castVote(bytes32 electionId, bytes32 ballotId, bytes32 optionId) external;
-```
-
-- `msg.sender` es la billetera del votante. No se envía `voterId` ni firma del backend.
-- `optionId = bytes32(0)` → voto en blanco.
-- Validaciones en orden: elección existe y está `Abierta` → cédula existe → billetera con credencial
-  activa (`NoCredentialForWallet`) → votante habilitado (`VoterNotEnabled`) → credencial coherente y
-  confirmada por el SBT (`CredentialNotValid`) → no haber votado ya en esa cédula (`AlreadyVoted`) →
-  jurisdicción (`VoterNotInJurisdiction`) → opción existe (`OptionNotFound`) o es blanco.
-- Efectos: marca `hasVoted`, incrementa `Ballot.totalVotes`, `Election.totalVotesCast`, `blankVotes` o
-  `Option.votes`, y emite `VoteCast(electionId, ballotId, voterId, optionId)`.
-- El frontend debe esperar el recibo (`status = 1`) antes de mostrar el voto como confirmado y manejar
-  estados `pendiente / confirmado / fallido` con el `txHash`.
-- **El backend no recibe ni almacena la selección del votante.** Puede indexar eventos públicos como
-  proyección no autoritativa con `txHash + logIndex` y control de red/contrato, respetando su política
-  de privacidad (no asociar selección a identidad/sesión/IP en su BD).
-
-### 6.4 Confirmación y sincronización (responsabilidad del backend/frontend)
-
-- Una operación administrativa o de credencial se considera confirmada solo tras recibo con
-  `status == 1` y log emitido por la dirección del contrato correcto en el `chainId` correcto.
-- `VoteCast` no lo produce el backend: lo emite la transacción del votante; el backend solo lo indexa
-  para auditoría/participación si corresponde.
-- Reintentos idempotentes: los IDs son deterministas; reintentar una operación ya aplicada revierte
-  (p. ej. `ElectionAlreadyExists`, `VoterAlreadyRegistered`, `CredentialAlreadyActive`,
-  `AlreadyVoted`), lo que permite reconciliar sin duplicar.
-
----
-
-## 7. Referencia de funciones — `VotoChainElection`
-
-> Tipos de enum en ABI: `uint8`. `bytes32` en JSON-RPC/ethers: hex de 64 dígitos con `0x`.
-
-### 7.1 Escritura administrativa (`ADMIN_ELECTORAL_ROLE`)
-
-| Función | Parámetros | Retorno | Notas |
-|---|---|---|---|
-| `createElection` | `bytes32 electionId, string name` | — | ID ≠ 0, nombre 1..96 bytes, no existente. |
-| `createBallot` | `bytes32 electionId, bytes32 ballotId, string name, uint8 scope, bytes32 jurisdictionId` | — | `scope` 0/1/2; Nacional ⇒ `jurisdictionId = 0`; otros ⇒ ≠ 0. Máx. 16 cédulas. |
-| `addOption` | `bytes32 electionId, bytes32 ballotId, bytes32 optionId, string name` | — | `optionId` ≠ 0 (0 = blanco); máx. 64 por cédula. |
-| `registerVoter` | `bytes32 electionId, bytes32 voterId, bytes32 departmentId, bytes32 chapterId` | — | Todos ≠ 0; queda `enabled = true`. |
-| `setVoterEnabled` | `bytes32 electionId, bytes32 voterId, bool enabled` | — | Solo Preparación. |
-| `setVoterJurisdiction` | `bytes32 electionId, bytes32 voterId, bytes32 departmentId, bytes32 chapterId` | — | Solo Preparación. |
-| `openElection` | `bytes32 electionId` | — | Preparación → Abierta. |
-| `closeElection` | `bytes32 electionId` | — | Abierta → Cerrada. |
-
-### 7.2 Escritura de credenciales (`CREDENTIAL_ISSUER_ROLE`)
-
-| Función | Parámetros | Retorno | Notas |
-|---|---|---|---|
-| `issueCredential` | `bytes32 electionId, bytes32 voterId, address wallet` | — | Solo Preparación; votante habilitado; sin credencial activa previa. |
-| `revokeCredential` | `bytes32 electionId, bytes32 voterId` | — | Preparación o Abierta; quema el SBT. |
-| `replaceWallet` | `bytes32 electionId, bytes32 voterId, address newWallet` | — | Solo Preparación; quema y reacuña en `newWallet`. |
-
-### 7.3 Voto (cualquier billetera con credencial activa)
-
-| Función | Parámetros | Retorno | Notas |
-|---|---|---|---|
-| `castVote` | `bytes32 electionId, bytes32 ballotId, bytes32 optionId` | — | `optionId = 0` voto en blanco. Un voto por elector y cédula. |
-
-### 7.4 Consultas públicas (`view`; sin roles)
-
-Todas las consultas son accesibles para votantes, personeros y auditores. Varias revierten con
-`ElectionNotFound` / `BallotNotFound` / `VoterNotFound` si el recurso no existe; las vistas marcadas
-como "segura" devuelven valor neutro.
-
-| Función | Retorno | Descripción |
-|---|---|---|
-| `credentialContract()` | `address` | Dirección del SBT. |
-| `ADMIN_ELECTORAL_ROLE()` | `bytes32` | Hash del rol admin electoral. |
-| `CREDENTIAL_ISSUER_ROLE()` | `bytes32` | Hash del rol emisor. |
-| `DEFAULT_ADMIN_ROLE()` | `bytes32` | `0x00...00`. |
-| `MAX_BALLOTS_PER_ELECTION()` | `uint256` | 16. |
-| `MAX_OPTIONS_PER_BALLOT()` | `uint256` | 64. |
-| `MAX_NAME_LENGTH()` | `uint256` | 96. |
-| `MAX_PAGE_SIZE()` | `uint256` | 100. |
-| `electionExists(bytes32 electionId)` | `bool` | Segura; `false` si no existe. |
-| `getElection(bytes32 electionId)` | `Election` (tupla, ver 7.5) | Revierte `ElectionNotFound`. |
-| `getElectionState(bytes32 electionId)` | `uint8` (0/1/2) | Revierte `ElectionNotFound`. |
-| `getBallots(bytes32 electionId)` | `Ballot[]` | Orden de creación; incluye `totalVotes` y `blankVotes`. |
-| `getBallot(bytes32 electionId, bytes32 ballotId)` | `Ballot` | Revierte `BallotNotFound`. |
-| `getOptions(bytes32 electionId, bytes32 ballotId)` | `Option[]` | Orden de creación; incluye `votes`. |
-| `getOption(bytes32 electionId, bytes32 ballotId, bytes32 optionId)` | `Option` | Revierte `OptionNotFound` (también para `optionId = 0`). |
-| `getBallotTally(bytes32 electionId, bytes32 ballotId)` | `(uint64 totalVotes, uint64 blankVotes, bytes32[] optionIds, uint64[] optionVotes)` | Escrutinio plano de la cédula. |
-| `getBallotTotalVotes(bytes32 electionId, bytes32 ballotId)` | `uint64` | Total incluido blanco. |
-| `getBallotBlankVotes(bytes32 electionId, bytes32 ballotId)` | `uint64` | Votos en blanco. |
-| `getOptionVotes(bytes32 electionId, bytes32 ballotId, bytes32 optionId)` | `uint64` | Votos de una opción válida; revierte `OptionNotFound` / `BallotNotFound`. |
-| `getVoter(bytes32 electionId, bytes32 voterId)` | `Voter` (tupla) | Revierte `VoterNotFound`. |
-| `getVoterIds(bytes32 electionId, uint256 offset, uint256 limit)` | `bytes32[]` | Paginado; `limit` 1..100 o `InvalidPageSize`. |
-| `getCredential(bytes32 electionId, bytes32 voterId)` | `CredentialRecord` (tupla) | Ceros si nunca se emitió; `active` indica vigencia. |
-| `getVoterIdByWallet(bytes32 electionId, address wallet)` | `bytes32` | Solo credencial activa; `0` si no hay vínculo. |
-| `hasVoted(bytes32 electionId, bytes32 voterId, bytes32 ballotId)` | `bool` | Segura; `false` si no existe el registro. |
-| `isVoterRegistered(bytes32 electionId, bytes32 voterId)` | `bool` | Segura. |
-| `isVoterEnabled(bytes32 electionId, bytes32 voterId)` | `bool` | Segura (`registered && enabled`). |
-| `hasValidCredential(bytes32 electionId, bytes32 voterId)` | `bool` | Segura; registro activo **y** SBT válido para la billetera. |
-| `canVote(bytes32 electionId, address wallet, bytes32 ballotId)` | `bool` | Segura; `true` solo si la billetera puede votar ahora en esa cédula. Consolida estado, credencial, habilitación, jurisdicción y voto previo. |
-
-### 7.5 Composición de tuplas devueltas
-
-- **`Election`** (`getElection`):
-  `(bytes32 electionId, string name, uint8 state, bool exists, uint64 createdAt, uint64 openedAt, uint64 closedAt, uint32 ballotCount, uint32 voterCount, uint32 totalVotesCast)`
-- **`Ballot`** (`getBallot`, elemento de `getBallots`):
-  `(bytes32 ballotId, string name, uint8 scope, bytes32 jurisdictionId, bool exists, uint32 optionCount, uint64 totalVotes, uint64 blankVotes)`
-- **`Option`** (`getOption`, elemento de `getOptions`):
-  `(bytes32 optionId, string name, bool exists, uint64 votes)`
-- **`Voter`** (`getVoter`):
-  `(bytes32 voterId, bytes32 departmentId, bytes32 chapterId, bool registered, bool enabled, uint64 registeredAt, uint64 updatedAt)`
-- **`CredentialRecord`** (`getCredential`):
-  `(address wallet, uint256 tokenId, bool active, uint64 issuedAt, uint64 revokedAt, uint32 issuanceCount)`
-
-En ethers v6 se accede por nombre (`info.state`, `ballot.totalVotes`, etc.) o por índice.
-
----
-
-## 8. Referencia de funciones — `VotoChainCredential` (SBT)
-
-| Función | Quién | Descripción |
-|---|---|---|
-| `mint(address to, bytes32 electionId, bytes32 voterId) → uint256 tokenId` | `MINTER_ROLE` (solo `VotoChainElection`) | Acuña con `tokenIdFor(electionId, voterId)`; emite `Locked`, `CredentialMinted`, `Transfer(0,to,tokenId)`. |
-| `revoke(uint256 tokenId)` | `MINTER_ROLE` | Quema la credencial; emite `CredentialBurned`, `Transfer(from,0,tokenId)`. |
-| `locked(uint256 tokenId) → bool` | Público | ERC-5192: `true` mientras exista; revierte `ERC721NonexistentToken` si no existe o fue quemado. |
-| `tokenIdFor(bytes32 electionId, bytes32 voterId) → uint256` | Público (pure) | `uint256(keccak256(abi.encode(electionId, voterId)))`. |
-| `isValid(uint256 tokenId) → bool` | Público | Existe y `active == true`. |
-| `isValidFor(uint256 tokenId, address account) → bool` | Público | Válido y `ownerOf(tokenId) == account`. |
-| `credentialOf(uint256 tokenId) → (bytes32 electionId, bytes32 voterId, uint64 issuedAt, bool active)` | Público | Historial mínimo; tras quemar conserva IDs con `active = false`. |
-| `activeCredentialCount() → uint256` | Público | Credenciales activas actuales. |
-| `tokenURI(uint256 tokenId) → string` | Público | Devuelve `""`; revierte si el token no existe. Sin PII. |
-| `approve`, `setApprovalForAll` | — | Deshabilitadas: revierten `ApprovalsDisabled`. |
-| `transferFrom`, `safeTransferFrom` (ambas sobrecargas) | — | Bloqueadas: revierten `CredentialNotTransferable(tokenId)` si el token existe. |
-| `ownerOf`, `balanceOf`, `name` (`"VotoChain Credential"`), `symbol` (`"VCHC"`), `supportsInterface` | Público | ERC-721 + ERC-165 + ERC-5192 (`0xb45a3c0e`) + AccessControl (`0x7965db0b`). |
-| `hasRole`, `grantRole`, `revokeRole`, `renounceRole`, `getRoleAdmin` | AccessControl | `DEFAULT_ADMIN_ROLE` administra `MINTER_ROLE`. |
-| `MINTER_ROLE()`, `DEFAULT_ADMIN_ROLE()` | Público | Hashes de rol. |
-
-El SBT es **intransferible de forma permanente**: `_update` revierte cualquier transferencia entre
-cuentas no nulas; solo permite `mint` (`from == 0`) y `burn` (`to == 0`). `Locked(tokenId)` se emite en
-cada acuñación; `Unlocked` se declara en la interfaz ERC-5192 pero nunca se emite.
-
----
-
-## 9. Eventos (auditoría)
-
-Todos los eventos están en el ABI y no contienen datos personales. `indexed` se indica con `*`.
-
-### 9.1 `VotoChainElection`
-
-| Evento | Firma (topic0 = keccak de la firma) | Cuándo |
-|---|---|---|
-| `ElectionCreated` | `ElectionCreated(bytes32* electionId, string name)` | `createElection` |
-| `BallotCreated` | `BallotCreated(bytes32* electionId, bytes32* ballotId, uint8 scope, bytes32* jurisdictionId, string name)` | `createBallot` |
-| `OptionAdded` | `OptionAdded(bytes32* electionId, bytes32* ballotId, bytes32* optionId, string name)` | `addOption` |
-| `VoterRegistered` | `VoterRegistered(bytes32* electionId, bytes32* voterId, bytes32 departmentId, bytes32 chapterId)` | `registerVoter` |
-| `VoterEnabledChanged` | `VoterEnabledChanged(bytes32* electionId, bytes32* voterId, bool enabled)` | `setVoterEnabled` |
-| `VoterJurisdictionUpdated` | `VoterJurisdictionUpdated(bytes32* electionId, bytes32* voterId, bytes32 departmentId, bytes32 chapterId)` | `setVoterJurisdiction` |
-| `CredentialIssued` | `CredentialIssued(bytes32* electionId, bytes32* voterId, address* wallet, uint256 tokenId, uint32 issuanceCount)` | `issueCredential` / `replaceWallet` |
-| `CredentialRevoked` | `CredentialRevoked(bytes32* electionId, bytes32* voterId, address* wallet, uint256 tokenId)` | `revokeCredential` / `replaceWallet` |
-| `WalletReplaced` | `WalletReplaced(bytes32* electionId, bytes32* voterId, address* oldWallet, address newWallet, uint256 tokenId)` | `replaceWallet` |
-| `ElectionOpened` | `ElectionOpened(bytes32* electionId, uint64 openedAt)` | `openElection` |
-| `ElectionClosed` | `ElectionClosed(bytes32* electionId, uint64 closedAt)` | `closeElection` |
-| `VoteCast` | `VoteCast(bytes32* electionId, bytes32* ballotId, bytes32* voterId, bytes32 optionId)` | `castVote` (`optionId = 0` ⇒ blanco) |
-
-`replaceWallet` emite `CredentialRevoked` (billetera anterior) + `CredentialIssued` (nueva billetera,
-`issuanceCount` incrementado) + `WalletReplaced`. `issueCredential` tras una revocación emite
-`CredentialIssued` con `issuanceCount = 2, 3, ...`.
-
-### 9.2 `VotoChainCredential`
-
-| Evento | Firma | Cuándo |
-|---|---|---|
-| `Locked` | `Locked(uint256 tokenId)` | Cada `mint` (ERC-5192) |
-| `Unlocked` | `Unlocked(uint256 tokenId)` | Declarado ERC-5192; nunca emitido |
-| `CredentialMinted` | `CredentialMinted(uint256* tokenId, bytes32* electionId, bytes32* voterId, address to, uint64 issuedAt)` | `mint` |
-| `CredentialBurned` | `CredentialBurned(uint256* tokenId, bytes32* electionId, bytes32* voterId, address from)` | `revoke` |
-| `Transfer` | ERC-721: `Transfer(address* from, address* to, uint256* tokenId)` | `mint` (from = 0) y `revoke` (to = 0) únicamente |
-| `Approval`, `ApprovalForAll` | ERC-721 | Declarados; nunca emitidos (aprobaciones deshabilitadas) |
-| `RoleGranted`, `RoleRevoked`, `RoleAdminChanged` | AccessControl | Gestión de roles en ambos contratos |
-
-Nota de auditoría: los eventos permiten reconstruir configuración, padrón, credenciales, apertura,
-cierre y votos. **No** otorgan secreto electoral: `VoteCast` incluye `voterId` y `optionId`, y la
-transacción revela `msg.sender` (billetera). Un indexador debe tratar los eventos como proyección no
-autoritativa y verificar red/contrato/`txHash + logIndex`.
-
----
-
-## 10. Errores personalizados y manejo en frontend/backend
-
-Los errores están en el ABI; con ethers v6 se obtiene `errorName` y `args` desde el `data` del revert
-(`interface.parseError`). En JSON-RPC se puede mapear el selector de 4 bytes contra el ABI.
-
-### 10.1 `VotoChainElection`
-
-| Error | Causa típica | Mensaje sugerido UI |
-|---|---|---|
-| `ElectionNotFound(bytes32 electionId)` | Elección no creada | La elección no existe en la cadena. |
-| `ElectionAlreadyExists(bytes32 electionId)` | ID duplicado | La elección ya fue registrada. |
-| `ElectionNotInPreparation(bytes32 electionId, uint8 currentState)` | Configuración/padrón/emisión/reemplazo fuera de Preparación | La elección ya no está en preparación; esta operación está bloqueada. |
-| `ElectionNotOpen(bytes32 electionId, uint8 currentState)` | Votar/cerrar fuera de Abierta | La elección no está abierta. |
-| `RevocationNotAllowed(bytes32 electionId, uint8 currentState)` | Revocar en Cerrada | No se puede revocar una credencial con la elección cerrada. |
-| `NoBallots(bytes32)`, `NoVoters(bytes32)`, `BallotHasNoOptions(bytes32,bytes32)` | Requisitos de apertura | Configure cédulas, opciones y votantes antes de abrir. |
-| `TooManyBallots(bytes32)`, `TooManyOptions(bytes32,bytes32)` | Límite 16 cédulas / 64 opciones | Se alcanzó el máximo permitido. |
-| `BallotAlreadyExists`, `BallotNotFound` | Cédula duplicada/inexistente | Cédula inválida. |
-| `OptionAlreadyExists`, `OptionNotFound` | Opción duplicada/inexistente/de otra cédula | Opción de voto inválida. |
-| `VoterAlreadyRegistered`, `VoterNotFound` | Padrón | Participante no registrado o ya registrado. |
-| `VoterNotEnabled(bytes32,bytes32)` | Votante deshabilitado | Tu habilitación está desactivada. |
-| `VoterNotInJurisdiction(bytes32,bytes32,bytes32)` | Cédula no aplica a su departamento/capítulo | Esta cédula no corresponde a tu jurisdicción. |
-| `CredentialAlreadyActive(bytes32,bytes32)` | Emitir con credencial activa | El votante ya tiene credencial activa. |
-| `NoActiveCredential(bytes32,bytes32)` | Revocar/reemplazar sin credencial activa | El votante no tiene credencial activa. |
-| `WalletAlreadyCredentialed(bytes32,address)` | Billetera ya vinculada a otro votante | La billetera ya está vinculada a otra identidad. |
-| `NoCredentialForWallet(bytes32,address)` | Votar sin credencial activa | Esta billetera no tiene una credencial electoral activa. |
-| `CredentialNotValid(bytes32,bytes32)` | SBT no coincide/inactivo | La credencial no es válida; contacta al emisor. |
-| `SameWallet()` | Reemplazo a la misma billetera | La nueva billetera debe ser distinta. |
-| `AlreadyVoted(bytes32,bytes32,bytes32)` | Doble voto en la misma cédula | Ya emitiste tu voto en esta cédula. |
-| `InvalidElectionId`, `InvalidBallotId`, `InvalidVoterId`, `InvalidOptionId`, `InvalidWallet`, `InvalidVoterJurisdiction`, `InvalidJurisdictionForScope(uint8,bytes32)`, `InvalidName`, `InvalidPageSize(uint256)` | Validación de datos | Datos inválidos. |
-| `AccessControlUnauthorizedAccount(address,bytes32)` | Falta de rol | Tu cuenta no tiene permiso para esta operación. |
-
-### 10.2 `VotoChainCredential`
-
-| Error | Causa |
+### 4.3 Consultas públicas y eventos
+
+Consultas principales (detalle de tuplas y todas las vistas en el anexo §7):
+
+- `getElection(electionId)`, `getElectionState(electionId)`, `electionExists(electionId)`
+- `getBallots(electionId)`, `getBallot(electionId, ballotId)`, `getOptions(electionId, ballotId)`,
+  `getOption(electionId, ballotId, optionId)`, `getBallotTally(electionId, ballotId)`
+- Vistas planas de salida única: `getOptionVotes(electionId, ballotId, optionId)`,
+  `getBallotBlankVotes(electionId, ballotId)`, `getBallotTotalVotes(electionId, ballotId)`
+- Padrón/credencial: `getVoter(electionId, voterId)`, `getVoterIds(electionId, offset, limit)`,
+  `getCredential(electionId, voterId)`, `getVoterIdByWallet(electionId, wallet)`,
+  `isVoterRegistered`, `isVoterEnabled`, `hasValidCredential`, `hasVoted`,
+  `canVote(electionId, wallet, ballotId)`
+- SBT: `locked(tokenId)`, `isValid`, `isValidFor`, `credentialOf`, `tokenIdFor`
+
+Eventos de `VotoChainElection`: `ElectionCreated`, `BallotCreated`, `OptionAdded`, `VoterRegistered`,
+`VoterEnabledChanged`, `VoterJurisdictionUpdated`, `CredentialIssued`, `CredentialRevoked`,
+`WalletReplaced`, `ElectionOpened`, `ElectionClosed`, `VoteCast(electionId, ballotId, voterId, optionId)`.
+Eventos del SBT: `Locked` (ERC-5192), `CredentialMinted`, `CredentialBurned`, `Transfer` (solo
+mint/burn). Firmas completas, errores personalizados y tabla de mensajes: anexo §9–§10.
+
+> **Privacidad:** `VoteCast` incluye `voterId` y `optionId`, y la transacción revela `msg.sender`
+> (billetera). El voto EVM convencional **no es secreto ni anónimo**; los resultados parciales son
+> visibles on-chain aunque la UI los oculte. No afirmar lo contrario en la demo.
+
+### 4.4 Conciliación con el ABI provisional del backend (baseline Carril 2)
+
+El backend fue implementado contra un ABI provisional (`backend/abi/VotoChainElectoral.json`,
+`"status": "baseline-propuesta-carril-2"`, nombres en español). **El ABI definitivo es el de
+`contracts/exports/abi/`**; el backend debe adaptar `client.py`, `operation_service.py`,
+`sync_service.py`, `results_service.py`, `.env.example` y su ABI. Mapeo resumido (detalle en anexo §12):
+
+| Provisional (backend) | Definitivo (contrato) |
 |---|---|
-| `CredentialNotTransferable(uint256 tokenId)` | Intento de transferencia de un SBT. |
-| `ApprovalsDisabled()` | `approve` o `setApprovalForAll`. |
-| `InvalidCredentialData()` | `mint` con dirección cero o IDs cero. |
-| `CredentialAlreadyMinted(uint256 tokenId)` | `mint` de un token existente. |
-| `CredentialNotActive(uint256 tokenId)` | `revoke` de credencial ya inactiva. |
-| `ERC721NonexistentToken(uint256 tokenId)` | `ownerOf`/`locked`/`tokenURI`/`revoke` de token inexistente o quemado. |
-| `AccessControlUnauthorizedAccount(address,bytes32)` | Falta de rol (`MINTER_ROLE`, etc.). |
+| `registrarEleccion(electionId, nombre)` | `createElection(electionId, name)` |
+| `registrarCedula(electionId, ballotId, titulo, scope)` | `createBallot(electionId, ballotId, name, scope, jurisdictionId)` |
+| `registrarLista(electionId, ballotId, listId, nombre, numero, jurisdictionId)` | `addOption(electionId, ballotId, optionId, name)` (sin `numero`/`jurisdictionId`; la jurisdicción vive en la cédula) |
+| `habilitarParticipante(electionId, ballotId, participantId, wallet, jurisdictionId)` | `registerVoter(electionId, voterId, departmentId, chapterId)` (ADMIN) + `issueCredential(electionId, voterId, wallet)` (ISSUER); sin habilitación por cédula |
+| `emitirCredencial(electionId, participantId, wallet)` | `issueCredential(electionId, voterId, wallet)` |
+| `revocarCredencial(electionId, participantId)` | `revokeCredential(electionId, voterId)` |
+| — | `replaceWallet(electionId, voterId, newWallet)` (solo Preparación), `setVoterEnabled`, `setVoterJurisdiction` |
+| `abrirEleccion` / `cerrarEleccion` | `openElection` / `closeElection` |
+| `estadoEleccion(electionId)` | `getElectionState(electionId)` |
+| `estaHabilitado(electionId, ballotId, participantId)` | `canVote(electionId, wallet, ballotId)` (o `isVoterEnabled` + `hasValidCredential`) |
+| `credencialValida(electionId, participantId)` | `hasValidCredential(electionId, voterId)` |
+| `conteoPorLista(electionId, ballotId, listId)` | `getOptionVotes(electionId, ballotId, optionId)` |
+| `conteoEnBlanco` / `totalVotosCedula` | `getBallotBlankVotes` / `getBallotTotalVotes` |
+
+Eventos provisionales → finales: `EleccionRegistrada` → `ElectionCreated`; `CedulaRegistrada` →
+`BallotCreated`; `ListaRegistrada` → `OptionAdded`; `ParticipanteHabilitado` → `VoterRegistered`
+(+ `CredentialIssued`); `CredencialEmitida` → `CredentialIssued`; `CredencialRevocada` →
+`CredentialRevoked`; `EleccionAbierta` → `ElectionOpened`; `EleccionCerrada` → `ElectionClosed`;
+`VotoEmitido` → `VoteCast` (sin `wallet`; `tx.from` es la billetera). Nuevos: `WalletReplaced`,
+`VoterEnabledChanged`, `VoterJurisdictionUpdated`.
+
+Checklist de cambios del backend: anexo [`INTEGRACION_BLOCKCHAIN.md`](INTEGRACION_BLOCKCHAIN.md) §12.3.
 
 ---
 
-## 11. Recetas de lectura para frontend/backend
+## 5. Flujos de extremo a extremo
 
-### 11.1 Estado y credencial de la billetera conectada
-
-```ts
-const info = await election.getElection(electionId);       // info.state (0|1|2)
-const voterId = await election.getVoterIdByWallet(electionId, wallet); // bytes32(0) si no hay credencial activa
-const voter = voterId !== ZeroHash ? await election.getVoter(electionId, voterId) : null;
-const credential = voterId !== ZeroHash ? await election.getCredential(electionId, voterId) : null;
-const sbtTokenId = credential?.tokenId;
-const sbtValid = sbtTokenId ? await credentialContract.isValidFor(sbtTokenId, wallet) : false;
-```
-
-- `voterId` en la sesión/BD del backend es la identidad electoral; no depende de la billetera. Si la
-  credencial fue revocada, `getVoterIdByWallet` devuelve `0`, pero `getVoter`/`getCredential` siguen
-  funcionando con `voterId` para mostrar el historial.
-- Para saber si puede votar en una cédula concreta, usar `canVote(electionId, wallet, ballotId)` (la
-  cadena evalúa todas las reglas). Para explicar el motivo del rechazo, consultar `getElection`,
-  `getVoter`, `getCredential`, `hasVoted` y `getBallot`.
-
-### 11.2 Resultados y auditoría
-
-- Totales por cédula: `getBallots(electionId)` (incluye `totalVotes`, `blankVotes`) o
-  `getBallotTally(electionId, ballotId)`.
-- Nombres de listas + votos: `getOptions(electionId, ballotId)` o `getBallotTally`.
-- Vistas planas para RPC/backend: `getBallotTotalVotes`, `getBallotBlankVotes`, `getOptionVotes`.
-- Totales globales: `getElection(electionId).totalVotesCast`.
-- Participación: `hasVoted` por votante y cédula; `voterCount` y `totalVotesCast` en `Election`.
-- Evidencia: `VoteCast` / eventos de configuración con `txHash`, `blockNumber` y `logIndex`; en el
-  frontend usar `ethers` `queryFilter` o `receipt.logs`.
-- **Los resultados parciales son públicos en cadena durante la votación.** Ocultarlos en la UI no los
-  oculta en la blockchain.
-
-### 11.3 Envío de voto desde Angular (ethers v6, ejemplo)
-
-```ts
-// election: ethers.Contract conectado a signer de MetaMask (chainId 31337)
-const tx = await election.castVote(electionId, ballotId, optionIdOrZero);
-const receipt = await tx.wait(); // mostrar "pendiente" hasta aquí; confirmar si receipt.status === 1
-```
-
-- Manejar rechazo del usuario (`ACTION_REJECTED`), red incorrecta y errores personalizados con
-  `election.interface.parseError(error.data)`.
-- No mostrar el voto como confirmado antes del recibo. El comprobante es evidencia de inclusión, no un
-  voto secreto.
+1. **Login** (`POST /api/v1/auth/login`) → JWT; `GET /api/v1/auth/me` devuelve usuario, colegiado y
+   billetera activa. El acceso a paneles autenticados exige MetaMask conectada según el gate definido
+   en §0.
+2. **Vinculación de billetera** (VOTANTE u otro usuario autenticado): el frontend conecta MetaMask y
+   envía la dirección a `POST /api/v1/wallet/challenge` → `message`; MetaMask firma con
+   `personal_sign(message, address)` (EIP-191, mensaje exacto); `POST /api/v1/wallet/verify` con
+   `{challenge_id, address, signature}` → vínculo activo. Desafío de un solo uso, TTL 300 s por
+   defecto. Una dirección pertenece a una sola identidad; el reemplazo de billetera en backend se
+   bloquea si hay una elección `Abierta` en cadena o si la identidad ya tiene elegibilidad/credencial
+   on-chain o pendiente (recuperación fuera del MVP). Detalle en `INTEGRACION_BACKEND.md` §4.
+3. **Metadatos (ADMIN)**: crear elección, 3 cédulas, listas/candidatos, incluir participantes en el
+   padrón (`POST /admin/elections/{id}/roll`). Esta capa es PostgreSQL; todavía no toca la cadena.
+4. **Operaciones on-chain**: `POST /admin/elections/{id}/operations` → `pending` + `call`
+   (`to`, `data`, `function`, `args`, `signature`). El frontend envía la transacción con MetaMask desde
+   la cuenta autorizada (`signer.sendTransaction({ to: call.contract_address, data: call.data })`) y
+   adjunta el `txHash` real en `POST /chain-operations/{id}/tx`. La API/worker verifica recibo +
+   evento + chainId + contrato + `hasRole(CHAIN_ADMIN_ROLE, tx.from)` (y para credenciales, el rol
+   emisor correspondiente) y recién entonces marca `confirmed` y actualiza la proyección. En el ABI
+   final, registrar un votante y emitir su credencial son dos operaciones: `registerVoter` (firmada por
+   `ADMIN_ELECTORAL_ROLE`) e `issueCredential` (firmada por `CREDENTIAL_ISSUER_ROLE`; en la demo local
+   la cuenta #0 tiene ambos roles). `wallet` ya no forma parte del registro de votante.
+5. **Apertura**: operación `ABRIR_ELECCION` → `openElection` (sin operaciones `pending`; exige cédulas
+   con opciones y votantes registrados). Con la elección `Abierta` se bloquean en el contrato los
+   cambios de configuración, padrón, emisión y reemplazo de billetera; solo se permite revocar
+   credenciales y votar.
+6. **Votación (fuera del backend)**: el votante conecta MetaMask en el frontend y, por cada cédula que
+   le aplica, envía `castVote(electionId, ballotId, optionId)` directamente al contrato
+   (`optionId = bytes32(0)` para blanco). El frontend espera el recibo real y muestra el hash; el
+   backend nunca ve ni almacena la selección. Un voto por elector y cédula; revocar/reemitir o
+   reemplazar billetera en Preparación no permite doble voto.
+7. **Resultados y auditoría**: `GET /elections/{id}/results` lee el contrato en vivo; el frontend
+   también puede consultar `getBallotTally`/vistas planas directo al contrato. **Auditoría:**
+   `GET /elections/{id}/audit/events` y `GET /audit/log` (ADMIN/PERSONERO). Los eventos del contrato
+   son públicos y no autoritativos hasta verificar red/contrato/`txHash + logIndex`.
+8. **Cierre**: operación `CERRAR_ELECCION` → `closeElection`; luego el contrato rechaza votos nuevos y
+   revocaciones. Los resultados siguen leyéndose del contrato.
 
 ---
 
-## 12. Conciliación con el ABI provisional del Carril 2 (backend)
+## 6. Variables de entorno y configuración compartida
 
-El backend actual fue construido contra un ABI provisional (`backend/abi/VotoChainElectoral.json`,
-`"status": "baseline-propuesta-carril-2"`). El ABI definitivo es el de `contracts/exports/abi/`. Esta es
-la correspondencia y los cambios que el Carril 2 debe aplicar (Carril 3 no tocó `backend/`):
+Definidas en `backend/.env.example`, `deploy/.env.example` y `contracts/.env.example` (sin secretos
+reales). Para el frontend, los datos de cadena necesarios para MetaMask (agregar/cambiar red, leer y
+enviar transacciones directas al contrato, votar) deben venir por configuración de entorno/artefacto
+(`chainId`, RPC URL, direcciones de `VotoChainElection` y `VotoChainCredential`, ABI exportado); no
+deben contener claves privadas.
 
-### 12.1 Funciones
+| Dato | Backend (`CHAIN_*`) | Frontend (config/entorno) | Contrato/Hardhat |
+|---|---|---|---|
+| Red | `CHAIN_ID=31337` local | `chainId` MetaMask `/ config` (`0x7a69`) | `chainId` de despliegue |
+| RPC | `CHAIN_RPC_URL` | RPC para `wallet_addEthereumChain` | `http://127.0.0.1:8545` local |
+| Contrato electoral | `CONTRACT_ADDRESS=0xe7f1…0512` | dirección de `VotoChainElection` | `exports/deployments/<red>.json` |
+| Contrato credencial | — | dirección de `VotoChainCredential` | `exports/deployments/<red>.json` |
+| Rol admin | `CHAIN_ADMIN_ROLE` (vacío ⇒ `keccak256("ADMIN_ELECTORAL")`) | cuenta autorizada en MetaMask | `ADMIN_ELECTORAL_ROLE` |
+| ABI | `CONTRACT_ABI_PATH=../contracts/exports/abi/VotoChainElection.json` | `contracts/exports/abi/*.json` (`.abi`) | `contracts/artifacts/...` / `exports/abi/` |
+| Escenario demo | seed PostgreSQL alineado a `contracts/exports/demo-seed.json` | UUIDs/IDs desde API y cadena | `exports/demo-seed.json` |
 
-| Provisional (backend) | Definitivo (contrato) | Notas del cambio |
-|---|---|---|
-| `registrarEleccion(bytes32,string)` | `createElection(bytes32,string)` | Mismo calldata salvo nombre de función. |
-| `registrarCedula(bytes32,bytes32,string,uint8)` | `createBallot(bytes32,bytes32,string,uint8,bytes32)` | **Nuevo parámetro `jurisdictionId`**: `0` para Nacional; `departmentId` o `chapterId` (bytes32) para Departamental/Capítulo. |
-| `registrarLista(bytes32,bytes32,bytes32,string,uint16,bytes32)` | `addOption(bytes32,bytes32,bytes32,string)` | Desaparecen `numero` y `jurisdictionId`: la jurisdicción vive en la cédula y el número/nombre en `name`. |
-| `habilitarParticipante(bytes32,bytes32,bytes32,address,bytes32)` | 1) `registerVoter(bytes32 electionId, bytes32 voterId, bytes32 departmentId, bytes32 chapterId)` (ADMIN) y 2) `issueCredential(bytes32 electionId, bytes32 voterId, address wallet)` (ISSUER) | Ya **no** hay habilitación por cédula ni billetera dentro del padrón. La elegibilidad por cédula se deriva de `departmentId`/`chapterId` + alcance/jurisdicción de la cédula. Son dos transacciones (posiblemente dos firmantes). |
-| `setVoterEnabled(electionId, voterId, enabled)` | (nueva) | Deshabilitar/habilitar en Preparación sin tocar credencial. |
-| `emitirCredencial(bytes32,bytes32,address)` | `issueCredential(bytes32,bytes32,address)` | Mismo calldata; no devuelve `tokenId` como retorno de tx (se obtiene de `getCredential` o del evento `CredentialIssued`). |
-| `revocarCredencial(bytes32,bytes32)` | `revokeCredential(bytes32,bytes32)` | Mismo calldata. |
-| — | `replaceWallet(bytes32,bytes32,address)` | Nuevo; solo Preparación. El backend puede exponerlo solo en Preparación o mantener su política restrictiva actual. |
-| `abrirEleccion(bytes32)` | `openElection(bytes32)` | Mismo calldata. |
-| `cerrarEleccion(bytes32)` | `closeElection(bytes32)` | Mismo calldata. |
-| `estadoEleccion(bytes32) → uint8` | `getElectionState(bytes32) → uint8` | Mismo retorno (0/1/2). |
-| `estaHabilitado(electionId, ballotId, participantId) → bool` | `canVote(electionId, wallet, ballotId) → bool` (o `isVoterEnabled` + `hasValidCredential`) | `canVote` recibe la billetera y valida estado Abierta, credencial SBT, habilitación, jurisdicción y voto previo. |
-| `credencialValida(electionId, participantId) → bool` | `hasValidCredential(electionId, voterId) → bool` | Verifica registro activo y SBT válido para la billetera. |
-| `conteoPorLista(electionId, ballotId, listId) → uint256` | `getOptionVotes(electionId, ballotId, optionId) → uint64` | Salida única escalar (compatible con el decodificador actual). |
-| `conteoEnBlanco(electionId, ballotId) → uint256` | `getBallotBlankVotes(electionId, ballotId) → uint64` | Salida única escalar. |
-| `totalVotosCedula(electionId, ballotId) → uint256` | `getBallotTotalVotes(electionId, ballotId) → uint64` | Salida única escalar. |
-| `hasRole(bytes32,address) → bool` | `hasRole(bytes32,address) → bool` | Igual (AccessControl). `keccak256("ADMIN_ELECTORAL")` coincide. |
-
-### 12.2 Eventos
-
-| Provisional (backend) | Definitivo | Argumentos |
-|---|---|---|
-| `EleccionRegistrada` | `ElectionCreated` | `electionId*`, `name` |
-| `CedulaRegistrada` | `BallotCreated` | `electionId*`, `ballotId*`, `scope` (uint8), `jurisdictionId*`, `name` |
-| `ListaRegistrada` | `OptionAdded` | `electionId*`, `ballotId*`, `optionId*`, `name` |
-| `ParticipanteHabilitado` | `VoterRegistered` (+ `VoterEnabledChanged`, `CredentialIssued`) | `VoterRegistered(electionId*, voterId*, departmentId, chapterId)`; la habilitación por cédula ya no existe como evento |
-| `CredencialEmitida` | `CredentialIssued` | `electionId*`, `voterId*`, `wallet*`, `tokenId` (uint256), `issuanceCount` (uint32) |
-| `CredencialRevocada` | `CredentialRevoked` | `electionId*`, `voterId*`, `wallet*`, `tokenId` |
-| — | `WalletReplaced` | `electionId*`, `voterId*`, `oldWallet*`, `newWallet`, `tokenId` |
-| `EleccionAbierta` | `ElectionOpened` | `electionId*`, `openedAt` (uint64) |
-| `EleccionCerrada` | `ElectionClosed` | `electionId*`, `closedAt` (uint64) |
-| `VotoEmitido` | `VoteCast` | `electionId*`, `ballotId*`, `voterId*`, `optionId` (bytes32; `0x0` = blanco). No incluye `wallet`; `tx.from` es la billetera. |
-
-### 12.3 Checklist concreto para Carril 2
-
-1. `backend/.env.example` y `config.py`: `CONTRACT_ABI_PATH=../contracts/exports/abi/VotoChainElection.json`
-   (o copiar `contracts/exports/abi/VotoChainElection.json` a `backend/abi/` y apuntar ahí) y
-   `CONTRACT_ADDRESS=0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512` para local. Retirar el ABI provisional.
-2. `backend/app/chain/client.py`: actualizar `required_functions`/`required_events` a los nombres
-   definitivos; `get_election_status` debe llamar a `getElectionState`.
-3. `backend/app/services/operation_service.py`: actualizar nombres/argumentos según 12.1. Para
-   `registerVoter` + `issueCredential`, modelar dos operaciones (admin y emisor) o una operación
-   compuesta con dos tx pendientes; el registro de votante ya no incluye billetera.
-4. `backend/app/services/sync_service.py`: actualizar `OP_EVENT`/`KNOWN_EVENTS` y el mapeo de args según
-   12.2. `WalletReplaced`, `VoterEnabledChanged`, `VoterJurisdictionUpdated` son eventos nuevos a
-   indexar. Para `VoteCast`, aplicar la política de privacidad del backend: el evento on-chain contiene
-   `voterId` y `optionId`; la proyección local debe guardar solo IDs públicos/`txHash + logIndex` y no
-   exponer la selección asociada a identidad/sesión.
-5. `backend/app/services/results_service.py`: usar las vistas planas de salida única
-   (`getOptionVotes`, `getBallotBlankVotes`, `getBallotTotalVotes`) en lugar de los nombres provisionales.
-6. `backend/app/services/wallet_service.py`: la vinculación de billetera sigue siendo off-chain con
-   desafío firmado; para reflejar elegibilidad on-chain usar `canVote`/`hasValidCredential`. El
-   reemplazo on-chain (`replaceWallet`) solo es posible en Preparación; el backend puede mantener su
-   regla más estricta actual o habilitarlo en Preparación.
-7. Datos demo: `contracts/exports/demo-seed.json` contiene los UUID públicos, bytes32, billeteras y
-   resultados esperados para alinear el seed de PostgreSQL con la cadena (ver sección 13).
+**Testnet (preparado, no desplegado):** variables en `contracts/.env.example`
+(`TESTNET_RPC_URL`, `TESTNET_CHAIN_ID`, `TESTNET_DEPLOYER_PRIVATE_KEY`,
+`ADMIN_ELECTORAL_ADDRESS`, `CREDENTIAL_ISSUER_ADDRESS`, `SEED_VOTER_PRIVATE_KEYS`) y guarda
+`CONFIRM_TESTNET_DEPLOY=I_UNDERSTAND_DEPLOY_TO_TESTNET`. Solo en `.env` local ignorado por git; nunca
+en el repositorio. El despliegue real en VPS/testnet queda condicionado a dominio, acceso y
+autorización del propietario.
 
 ---
 
-## 13. Escenario demo (`demo-seed.json`)
+## 7. Estado de conciliación y pendientes
 
-Generado por `npm run seed:local` contra el despliegue local. Contiene UUIDs fijos (públicos) que
-backend/frontend pueden replicar en sus seeds/BD. Resumen:
+Resuelto por Carril 3:
 
-- **Elección**: `e1000000-0000-4000-8000-000000000001` — "Elecciones Generales CIP 2026 (Demo)"
-  (`electionId = 0x8583f4982775fe4f6e6f37da08b1d6d402381f6d160e42e16ba5419ea8dced6f`). Queda **Abierta**.
-- **Departamentos**: Lima (`a0000000-0000-4000-8000-000000000001`),
-  Arequipa (`a0000000-0000-4000-8000-000000000002`).
-- **Capítulos**: Lima Centro (`c0000000-0000-4000-8000-000000000001`),
-  Lima Norte (`c0000000-0000-4000-8000-000000000002`),
-  Arequipa Sur (`c0000000-0000-4000-8000-000000000003`).
-- **Cédulas**:
-  - `nacional` (`b0000000-0000-4000-8000-000000000001`) — Consejo Nacional, ámbito Nacional, 3 listas.
-  - `departamental_lima` (`b0000000-0000-4000-8000-000000000002`) — Consejo Departamental - Lima,
-    ámbito Departamental, jurisdicción `departmentId` de Lima, 2 listas.
-  - `capitulo_lima_centro` (`b0000000-0000-4000-8000-000000000003`) — Capítulo - Lima Centro, ámbito
-    Capítulo, jurisdicción `chapterId` de Lima Centro, 2 listas.
-- **Votantes** (cuentas Hardhat #1..#6):
+- ABI final v1.0.0, addr local, chainId, hashes de rol, manifiesto, seed demo y tests publicados en
+  `contracts/exports/` y `contracts/` (commit `445159f`, `origin/main`).
+- Contrato con roles separados, estados `Preparacion/Abierta/Cerrada`, SBT ERC-5192, voto único por
+  `(electionId, voterId, ballotId)`, voto en blanco, ventanas de cambios, eventos y errores.
+- Requisito MetaMask EIP-1193 documentado en §0 y en `INTEGRACION_BLOCKCHAIN.md` §1.1.
 
-| voterId (UUID) | Cuenta | Billetera | Departamento / Capítulo | Habilitado | Credencial | Votos precargados |
-|---|---|---|---|---|---|---|
-| `votante_1` `f0000000-...-0001` | #1 | `0x70997970C51812dc3A010C7d01b50e0d17dc79C8` | Lima / Lima Centro | Sí | Activa | Ninguno (demo en vivo: 3 cédulas) |
-| `votante_2` `...0002` | #2 | `0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC` | Lima / Lima Centro | Sí | Activa | Nacional L1, Departamental L1, Capítulo L2 |
-| `votante_3` `...0003` | #3 | `0x90F79bf6EB2c4f870365E785982E1f101E93b906` | Lima / Lima Norte | Sí | Activa | Nacional L2, Departamental blanco |
-| `votante_4` `...0004` | #4 | `0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65` | Arequipa / Arequipa Sur | Sí | Activa | Nacional blanco |
-| `votante_5` `...0005` | #5 | `0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc` | Lima / Lima Centro | **No** | Activa | Ninguno (`VoterNotEnabled` al votar) |
-| `votante_6` `...0006` | #6 | `0x976EA74026E726554dB657fA54763abd0C3a0aa9` | Arequipa / Arequipa Sur | Sí | **Sin emitir** | Ninguno (`NoCredentialForWallet` al votar) |
+Pendiente de otros carriles (sin cambios de Carril 3 en `backend/`, `frontend/` ni `deploy/`):
 
-- **Resultados tras el seed** (6 votos precargados, verificados on-chain; `SEED_SKIP_VOTES=1` omite los
-  votos y deja todo en cero):
-  - Nacional: total 3 · blanco 1 · Lista 1 = 1 · Lista 2 = 1 · Lista 3 = 0.
-  - Departamental Lima: total 2 · blanco 1 · Lista 1 = 1 · Lista 2 = 0.
-  - Capítulo Lima Centro: total 1 · blanco 0 · Lista 1 = 0 · Lista 2 = 1.
-  - Total general: 6 votos.
-- `demo-seed.json` incluye `transactions` (pasos del seed con `hash` y `blockNumber`), `precastVotes`
-  (con `txHash`) y `results` (lectura on-chain), útiles para la pantalla de auditoría.
-
----
-
-## 14. Testnet EVM (preparado, **no desplegado**)
-
-La configuración vive en `contracts/hardhat.config.js` y `contracts/.env.example`. **No** hay claves
-privadas en el repositorio. Variables:
-
-| Variable | Uso |
-|---|---|
-| `TESTNET_RPC_URL` | URL RPC de la testnet (proveedor o pública). |
-| `TESTNET_CHAIN_ID` | chainId de la testnet (por defecto `11155111` Sepolia). |
-| `TESTNET_DEPLOYER_PRIVATE_KEY` | Clave de la cuenta que firma el despliegue (solo en `.env` local, con fondos de prueba). |
-| `ADMIN_ELECTORAL_ADDRESS` | Cuenta que recibe `ADMIN_ELECTORAL_ROLE` (por defecto, la desplegadora). |
-| `CREDENTIAL_ISSUER_ADDRESS` | Cuenta que recibe `CREDENTIAL_ISSUER_ROLE` (por defecto, la desplegadora). |
-| `CONFIRM_TESTNET_DEPLOY` | Debe ser exactamente `I_UNDERSTAND_DEPLOY_TO_TESTNET`; sin esto el script rechaza redes distintas de `localhost`/`hardhat`. |
-| `SEED_VOTER_PRIVATE_KEYS` | Opcional (solo demo autorizada en testnet): 6 claves privadas de cuentas votante de prueba separadas por coma; nunca en el repo. |
-
-Procedimiento cuando el propietario autorice (no ejecutado en esta entrega):
-
-```powershell
-cd contracts
-Copy-Item .env.example .env   # completar variables reales solo en tu maquina
-npm run compile
-npm run deploy:testnet        # genera exports/deployments/testnet.json (ignorado por git) y actualiza ABI
-```
-
-Notas:
-
-- El contrato se compila para EVM **Cancun** (`evmVersion: "cancun"`; OpenZeppelin 5.7 usa `MCOPY`).
-  Verificar que la testnet destino soporte Cancun (Sepolia sí; la mayoría de testnets EVM actuales sí).
-- Los manifiestos/seed de redes externas están en `.gitignore` para no publicar direcciones efímeras
-  sin revisión. El ABI es el mismo en todas las redes.
-- Para el backend en testnet: sobrescribir `CHAIN_RPC_URL`, `CHAIN_ID`, `CONTRACT_ADDRESS` y
-  `CONTRACT_ABI_PATH` por entorno. `CHAIN_ADMIN_ROLE` puede quedar vacío.
-- **No** se ha ejecutado ningún despliegue en testnet, VPS ni publicación de claves.
-
----
-
-## 15. Seguridad, privacidad y alcance
-
-### 15.1 Garantías del MVP (verificadas por tests)
-
-- Control de acceso on-chain por roles; ninguna cuenta sin rol puede configurar, registrar, emitir,
-  revocar, abrir ni cerrar. El contrato electoral es el único minter del SBT.
-- SBT intransferible (ERC-721 + ERC-5192): transferencias y aprobaciones bloqueadas; solo el emisor
-  autorizado (vía contrato electoral con `MINTER_ROLE`) acuña y revoca.
-- Identidad electoral estable por `voterId`: el voto único se aplica por `(electionId, voterId, ballotId)`;
-  revocar/reemitir o reemplazar billetera en Preparación no permite doble voto.
-- Ventana de cambios: padrón, configuración y emisión/reemplazo de billetera solo en Preparación;
-  revocación en Preparación/Abierta; en Cerrada no se revoca ni se vota.
-- Validación completa en voto: elección abierta, cédula existente, billetera con credencial activa
-  confirmada en el SBT, votante habilitado, jurisdicción, opción válida o blanco, voto único.
-- Límites acotados (16 cédulas, 64 opciones, 100 por página) evitan bucles sin cota; bytecode desplegado
-  de `VotoChainElection` = 17,489 bytes (≈ 17.1 KiB, < 24 KiB EIP-170).
-- Sin PII en cadena: solo UUID hasheados, direcciones, nombres de elección/cédula/lista y conteos.
-- Consultas de resultados/auditoría públicas para transparencia; sin escritura para votantes sobre
-  configuración ni para auditores.
-
-### 15.2 Limitaciones explícitas (no ocultar en la presentación)
-
-- **Secreto electoral**: no existe. En una EVM convencional la transacción vincula billetera
-  (`msg.sender`), `voterId` y `optionId`; el estado y los eventos `VoteCast` revelan la selección y
-  permiten resultados parciales durante la votación. Ocultarlos en la UI no los oculta en la cadena.
-- **No** hay pruebas de conocimiento cero, nullifiers anónimos, cifrado de votos hasta el cierre,
-  descifrado distribuido, relayer, multifirma avanzada, ni red Hyperledger Besu con anclaje público.
-  No afirmar que existen.
-- **Identidad**: se basa en usuarios/datos de prueba; no hay integración con el padrón oficial del CIP
-  ni prueba de que una persona física corresponda a un `voterId`.
-- **Recuperación de billetera**: no implementada. En Abierta/Cerrada no se puede reemplazar billetera;
-  si se pierde la clave durante la votación, el votante no puede votar (salvo que ya haya votado).
-  Revocar en Abierta inutiliza la credencial para el resto de la elección (no se reemite).
-- **Autoridades**: `ADMIN_ELECTORAL` y `CREDENTIAL_ISSUER` son cuentas privilegiadas (en local, la
-  cuenta #0; en producción deberían separarse y protegerse). `DEFAULT_ADMIN_ROLE` puede reasignar roles;
-  no hay timelock ni multisig. Un emisor comprometido puede revocar credenciales durante Abierta (no
-  alterar votos ya emitidos ni crear votos).
-- **Sin proclamación**: no hay estado `Proclamada` ni acta de proclamación; el cierre deja la elección en
-  `Cerrada` y los resultados son los conteos on-chain.
-- **Cancelación/reinicio**: no existe función para cancelar una elección abierta ni para reabrirla.
-- **Escala**: pensado para demo académica; un bucle de apertura recorre como máximo 16 cédulas; las
-  consultas de votantes son paginadas; no se indexan votantes on-chain salvo por IDs.
-- **ABI/eventos**: cualquier cambio futuro debe coordinarse; los carriles 1 y 2 dependen de esta
-  interfaz `1.0.0`.
-
----
-
-## 16. Comandos útiles
-
-```powershell
-cd contracts
-npm install
-npm run compile          # hardhat compile
-npm test                 # 47 tests (Hardhat + Chai)
-npm run export           # regenera exports/abi/*.json
-npm run node             # nodo local 127.0.0.1:8545 chainId 31337 (dejar corriendo)
-# en otra terminal:
-npm run deploy:local     # despliega, asigna roles, exporta ABI y deployments/localhost.json
-npm run seed:local       # crea escenario demo, emite credenciales, abre y precarga 6 votos
-# o ambos: npm run demo:local
-$env:SEED_SKIP_VOTES="1"; npm run seed:local   # escenario sin votos precargados
-```
-
-Cada vez que se reinicia el nodo Hardhat hay que volver a ejecutar `npm run deploy:local` y
-`npm run seed:local` (el estado en memoria se pierde; las direcciones locales se repiten).
+1. **Carril 2 (backend):** adaptar su ABI/cargador, `operation_service.py`, `sync_service.py`,
+   `results_service.py` y `.env.example` al ABI final v1.0.0 (mapeo en §4.4 y anexo §12). Mantener
+   `wallet` fuera del registro de votante; modelar `registerVoter` + `issueCredential`; usar
+   `getElectionState` y las vistas planas; conservar la política de no almacenar selecciones.
+2. **Carril 1 (frontend Angular):** implementar el gate y flujo MetaMask EIP-1193 completo (§0 y anexo
+   §1.1), consumir `contracts/exports/abi/*.json` (`.abi`) y el manifiesto local, enviar `call.data`
+   con MetaMask para operaciones administrativas y `castVote` directo para votar, manejar receipt
+   real/estados de transacción/errores personalizados, y no usar billeteras simuladas ni claves.
+3. **Integración final:** alinear seeds PostgreSQL/UI con `contracts/exports/demo-seed.json` o con los
+   UUID que defina el equipo, manteniendo la regla de jurisdicciones consistente; validar el flujo
+   completo de `INTEGRACION_BACKEND.md` §8 con MetaMask.
+4. **Despliegue externo:** testnet/VPS solo con autorización del propietario y secretos en `.env`
+   local; no hay claves privadas ni despliegues externos en el repositorio.

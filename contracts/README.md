@@ -6,10 +6,12 @@ configuración de elección/cédulas/listas, padrón con ventana de cambios, emi
 de billetera, apertura/cierre, voto único por elector y cédula (incluido voto en blanco), conteo y
 consultas públicas de auditoría.
 
-> **Interfaz v1.0.0** congelada para el MVP. Contrato de integración para frontend/backend:
-> [`../docs/INTEGRACION.md`](../docs/INTEGRACION.md).
+> **Interfaz v1.0.0** congelada para el MVP. Contrato común de integración:
+> [`../docs/INTEGRACION.md`](../docs/INTEGRACION.md); anexo técnico del contrato y requisito MetaMask
+> EIP-1193: [`../docs/INTEGRACION_BLOCKCHAIN.md`](../docs/INTEGRACION_BLOCKCHAIN.md).
 > Estado: compilado, desplegado y probado **solo en local (Hardhat 31337)**. **No** se desplegó en
 > testnet ni VPS. No se modificaron `frontend/`, `backend/` ni `deploy/`.
+> **MetaMask es la única billetera/firmante del MVP** (EIP-1193, `window.ethereum`); ver §3.
 
 ---
 
@@ -101,21 +103,57 @@ ABI: `exports/abi/VotoChainElection.json` y `exports/abi/VotoChainCredential.jso
 
 ---
 
-## 3. Conexión de MetaMask a Hardhat local
+## 3. MetaMask (EIP-1193) — única billetera/firmante del MVP
+
+Requisito obligatorio de la aplicación: Angular usa **MetaMask como única billetera/firmante** mediante
+EIP-1193 (`window.ethereum`). No se usan billeteras simuladas ni claves privadas en Angular, backend
+ni en el repositorio. Los scripts de `contracts/` usan las cuentas de prueba de Hardhat solo como
+herramienta local de despliegue/seed; el flujo de la app (vincular billetera, firmar challenge, votar,
+acciones administrativas y paneles autenticados) siempre pasa por MetaMask conectada a la red correcta.
+La especificación completa de secuencia, eventos y errores está en
+[`../docs/INTEGRACION_BLOCKCHAIN.md`](../docs/INTEGRACION_BLOCKCHAIN.md) §1.1 y
+[`../docs/INTEGRACION.md`](../docs/INTEGRACION.md).
+
+Resumen de integración para el frontend/backend:
+
+- Detectar `window.ethereum`; si no existe, aviso claro + enlace de instalación
+  (`https://metamask.io/download/`), sin alternativa simulada.
+- `eth_requestAccounts` → consultar `eth_chainId` → si no coincide con `0x7a69` (31337), solicitar
+  `wallet_switchEthereumChain` y, si responde `4902`, `wallet_addEthereumChain` con los datos de la red
+  local (ver más abajo) o de la testnet configurada. Mostrar dirección y red activas.
+- Escuchar `accountsChanged`, `chainChanged` y `disconnect`; invalidar firmas/formularios y recalcular
+  rol/credencial al cambiar de cuenta o red.
+- Firmar el challenge de un solo uso con `personal_sign` (nunca `eth_sign`) y enviar la firma al
+  backend; las transacciones administrativas las firma la cuenta autorizada en MetaMask con el
+  `call.data` del backend; el voto lo envía directamente la billetera del votante con `castVote`.
+- Esperar siempre el **recibo real** (`receipt.status === 1` + evento/red/contrato correctos) antes de
+  mostrar "confirmado". Manejar `pending`, `confirmed`, `failed`, `replaced`/cancelada
+  (`TRANSACTION_REPLACED` en ethers v6) y timeout/dropped.
+- Manejar errores: MetaMask no instalado, extensión bloqueada, conexión rechazada (`4001`), solicitud
+  pendiente (`-32002`), red no agregada (`4902`), firma rechazada (`4001`/`ACTION_REJECTED`), cuenta
+  cambiada, red incorrecta, cuenta sin rol (`hasRole` falso / `AccessControlUnauthorizedAccount`) o sin
+  credencial (`NoCredentialForWallet`, `CredentialNotValid`, `VoterNotEnabled`), doble voto
+  (`AlreadyVoted`), elección no abierta/cerrada (`ElectionNotOpen`), opción inválida (`OptionNotFound`).
+
+### Conexión manual de MetaMask a Hardhat local
 
 1. En MetaMask: **Redes → Agregar red → Agregar red manualmente**.
    - Nombre: `VotoChain Local (Hardhat)`
    - URL de RPC: `http://127.0.0.1:8545`
-   - ID de cadena: `31337`
+   - ID de cadena: `31337` (hex `0x7a69`)
    - Símbolo: `ETH`
    - URL del explorador: dejar vacío
 2. Importar cuentas de prueba: al ejecutar `npm run node`, Hardhat imprime las cuentas #0..#19 con sus
-   claves privadas (claves de prueba públicas, válidas **solo** en esta red local; no sirven en
-   testnet/mainnet). Importar la #0 (admin/emisor) y las #1..#6 (votantes) según se necesite.
-3. Si la cuenta admin ya envió transacciones antes de reiniciar el nodo, en MetaMask:
-   **Configuración → Avanzado → Borrar actividad de la cuenta** (o reiniciar nonces) para evitar
-   conflictos de nonce. Las direcciones de contrato solo son válidas tras `deploy:local` en el nodo
-   actual.
+   claves privadas. Son claves de prueba **públicas y solo para la red local 31337**; nunca se usan en
+   testnet/mainnet ni en producción, no se versionan y Angular/backend no deben pedirlas ni
+   almacenarlas. Importar en MetaMask ("Cuenta importada") la #0 (admin/emisor) y/o las #1..#6
+   (votantes) según se necesite.
+3. Si se reinicia el nodo (o la cuenta admin ya envió transacciones antes), en MetaMask:
+   **Configuración → Avanzado → Borrar actividad de la cuenta** para limpiar nonces locales. Las
+   direcciones de contrato solo son válidas tras `npm run deploy:local` en el nodo actual.
+
+En testnet, las claves/fondos de prueba los aporta el propietario directamente en MetaMask; nunca se
+escriben en el repositorio ni en Angular/backend.
 
 ### Cuentas de prueba (Hardhat por defecto)
 
@@ -333,8 +371,9 @@ Resultado de la última ejecución: **47 passing** (≈ 40 s en Hardhat en memor
 
 ## 10. Referencias
 
-- Contrato de integración (funciones, tuplas, eventos, errores, conciliación con backend, testnet):
-  [`../docs/INTEGRACION.md`](../docs/INTEGRACION.md)
+- Contrato común de integración: [`../docs/INTEGRACION.md`](../docs/INTEGRACION.md)
+- Anexo técnico blockchain (funciones, tuplas, eventos, errores, MetaMask EIP-1193, conciliación con
+  backend, testnet): [`../docs/INTEGRACION_BLOCKCHAIN.md`](../docs/INTEGRACION_BLOCKCHAIN.md)
 - ABI final: `exports/abi/VotoChainElection.json`, `exports/abi/VotoChainCredential.json`
 - Manifiesto local: `exports/deployments/localhost.json`
 - Escenario demo: `exports/demo-seed.json`
