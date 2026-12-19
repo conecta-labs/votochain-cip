@@ -17,7 +17,7 @@ vinculación segura de billetera y verificación de operaciones on-chain contra 
 - SQLAlchemy 2 async + asyncpg + Alembic (PostgreSQL 16; SQLite solo en pruebas)
 - PyJWT (HS256), Argon2id (`argon2-cffi`) para contraseñas
 - `httpx` (JSON-RPC), `eth-account` (recuperación `personal_sign`), `eth-abi`/`eth-utils` (ABI, keccak)
-- pytest + httpx ASGITransport + aiosqlite (77 pruebas)
+- pytest + httpx ASGITransport + aiosqlite (78 pruebas)
 
 ## Estructura
 
@@ -37,7 +37,7 @@ backend/
     scripts/                # seed_demo.py, export_openapi.py
   abi/VotoChainElection.json  # copia exacta del ABI final v1.0.0 exportado por Carril 3
   migrations/               # Alembic (0001_initial)
-  tests/                    # 77 pruebas automatizadas
+  tests/                    # 78 pruebas automatizadas
   Dockerfile
   .env.example
 ```
@@ -181,7 +181,7 @@ En `ENVIRONMENT=production` el seed se niega a usar contraseñas por defecto: ex
 
 ```bash
 cd backend
-pytest -q          # 77 pruebas (SQLite en memoria + FakeChainClient + MockTransport RPC)
+pytest -q          # 78 pruebas (SQLite en memoria + FakeChainClient + MockTransport RPC)
 ruff check app tests
 ```
 
@@ -197,7 +197,7 @@ Cobertura funcional (ver nombres en `tests/`):
 - `test_no_vote_storage.py`: no existen tablas/columnas/rutas/schemas de voto o selección; sanitizador de auditoría.
 - `test_chain_ids.py`: `bytes32 = keccak256(utf8(uuid))`, `bytes32(0)`, alineación con `demo-seed.json`, IDs no derivados de datos personales.
 - `test_chain_client.py`: ABI final v1.0.0, selectores, decodificación de logs, JSON-RPC simulado, errores y validación de settings.
-- `test_migrations.py`: `alembic upgrade head` / `downgrade base` sobre SQLite, ejecución del seed CLI y conteos alineados.
+- `test_migrations.py`: `alembic upgrade head` / `downgrade base` sobre SQLite, ejecución del seed CLI, conteos alineados y DDL PostgreSQL con `UNIQUE (code)` en `jurisdictions` (necesario para la FK `parent_code`). La migración y el seed también se validaron contra PostgreSQL 16 real en Docker Compose.
 - `test_seed.py` / `test_health.py`: seed idempotente, contraseñas demo, ausencia de claves privadas, healthcheck.
 
 ## Endpoints (prefijo `/api/v1`)
@@ -247,7 +247,7 @@ Errores uniformes: `{"error":{"code":"CODIGO_ESTABLE","message":"...","details":
 - `ABRIR_ELECCION` pre-valida en la proyección: al menos una cédula con opciones y un votante
   registrado en cadena, y ninguna operación `pending` (`409 ELECTION_NOT_READY` /
   `PENDING_OPERATIONS_EXIST`). El contrato sigue siendo la autoridad final.
-- **75 → 77 pruebas** tras la conciliación con el frontend: `REGISTRAR_LISTA` acepta
+- **77 → 78 pruebas** tras la conciliación con el frontend: `REGISTRAR_LISTA` acepta
   `ballot_id` opcional si coincide con la cédula de la lista (el frontend envía ambos) y los
   códigos de capítulo `LIMA_CENTRO`/`LIMA_NORTE`/`AREQUIPA_SUR` se resuelven a los canónicos
   `CAP_*` del seed.
@@ -281,9 +281,6 @@ Detalle completo de flujos, reglas y dependencias:
 2. **Frontend (Carril 1):** debe consumir `call.data`/`call.contract_address` y firmar con
    MetaMask desde la cuenta con el rol requerido, adjuntar el `txHash` real y votar directo al
    contrato (`castVote`). `deploy/frontend.Dockerfile` asume `frontend/` con `npm run build`.
-3. **Pruebas de infraestructura:** la suite corre con SQLite en memoria + cadena simulada
-   (FakeChainClient/MockTransport) y valida Alembic real sobre SQLite. El build de imágenes,
-   PostgreSQL real vía Compose y el flujo completo con Hardhat + MetaMask no se ejecutaron en
-   este entorno (demonio Docker no disponible; `docker compose config` sí fue validado).
+3. **Infraestructura (validado localmente):** migración y seed probados contra PostgreSQL 16 real; `docker compose up -d --build` levanta db + migrate + api + frontend, y a través de Nginx funcionan `/api/v1/health`, login, `/elections` y `/config.json` runtime. El build de la imagen frontend se validó con un token real de GitHub Packages (`NPM_TOKEN`). Pendiente: despliegue en VPS/Dokploy y prueba con MetaMask real.
 4. **Alcance:** sin anonimato fuerte, ZKP, cifrado de votos, recuperación segura de billetera
    ni integración con el padrón oficial del CIP.

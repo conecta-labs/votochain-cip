@@ -147,7 +147,23 @@ services:
       dockerfile: deploy/frontend.Dockerfile
       args:
         FRONTEND_DIR: ${FRONTEND_DIR:-frontend}
+        # PAT clasico de GitHub con read:packages para @conecta-labs/ui (solo build)
+        NPM_TOKEN: ${NPM_TOKEN:-}
     restart: unless-stopped
+    environment:
+      # Upstream del proxy /api/ dentro de Nginx (red interna de Compose)
+      API_UPSTREAM: http://api:8000
+      # Configuracion runtime que genera /usr/share/nginx/html/config.json
+      APP_DATA_SOURCE: ${APP_DATA_SOURCE:-api}
+      APP_ALLOW_TEMPORARY_DEMO: ${APP_ALLOW_TEMPORARY_DEMO:-false}
+      APP_API_URL: ${APP_API_URL:-/api/v1}
+      APP_CHAIN_ID: ${CHAIN_ID:-31337}
+      APP_CHAIN_NAME: '${CHAIN_NAME:-VotoChain Local (Hardhat)}'
+      # RPC que usara MetaMask en el navegador (no usar host.docker.internal aqui)
+      APP_CHAIN_RPC_URL: ${APP_CHAIN_RPC_URL:-http://127.0.0.1:8545}
+      APP_CHAIN_CONTRACT_ADDRESS: ${CONTRACT_ADDRESS:-}
+      APP_CHAIN_CREDENTIAL_CONTRACT_ADDRESS: ${CREDENTIAL_CONTRACT_ADDRESS:-0x5FbDB2315678afecb367f032d93F642f64180aa3}
+      APP_CHAIN_EXPLORER_BASE_URL: ${CHAIN_EXPLORER_BASE_URL:-}
     ports:
       # Publica solo el frontend/Nginx. En VPS con TLS, apuntar aqui el proxy 443.
       - "${HTTP_PORT:-8080}:80"

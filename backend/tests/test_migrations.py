@@ -6,11 +6,36 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.schema import CreateTable
 
 from app.core.config import settings
 from app.db.base import Base
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+
+
+def test_jurisdictions_ddl_has_unique_code_for_postgres_foreign_key() -> None:
+    """PostgreSQL exige que jurisdictions.code sea unico ANTES de crear la FK parent_code.
+
+    En SQLite el fallo no se veia; el E2E contra PostgreSQL destapo
+    'no unique constraint matching given keys for referenced table jurisdictions'.
+    """
+    table = Base.metadata.tables["jurisdictions"]
+    ddl = str(CreateTable(table).compile(dialect=postgresql.dialect()))
+    assert "UNIQUE (code)" in ddl
+    assert "UNIQUE (chain_jurisdiction_id)" in ddl
+    assert "FOREIGN KEY(parent_code) REFERENCES jurisdictions (code)" in ddl
+
+    migration = (BACKEND_DIR / "migrations" / "versions" / "0001_initial_initial_schema.py").read_text(
+        encoding="utf-8"
+    )
+    block = migration[
+        migration.index("op.create_table('jurisdictions'") : migration.index("op.create_table('users'")
+    ]
+    assert "sa.UniqueConstraint('code')" in block
+    assert "sa.UniqueConstraint('chain_jurisdiction_id')" in block
+    assert "ix_jurisdictions_code" not in migration
 
 
 def test_alembic_upgrade_downgrade_and_tables_match_models(tmp_path: Path) -> None:

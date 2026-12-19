@@ -365,6 +365,10 @@ es idempotente (no duplica eventos ni auditoría).
   `ballots`, `lists`, `candidates`, `roll_entries`, `eligibilities`, `wallet_addresses`,
   `wallet_links`, `wallet_challenges`, `chain_operations`, `chain_events`, `chain_index_state`,
   `audit_logs`), exactamente las de `Base.metadata`, más `alembic_version`.
+  `jurisdictions.code` lleva `UNIQUE (code)` dentro del mismo `CREATE TABLE` para que
+  PostgreSQL acepte la FK autorreferente `parent_code -> jurisdictions.code` en un volumen limpio
+  (SQLite lo toleraba; corregido tras el E2E del Carril 1). Migración y seed validados contra
+  PostgreSQL 16 real y Docker Compose completo.
 
 ## 8. Estado de integración y pendientes
 
@@ -373,14 +377,6 @@ es idempotente (no duplica eventos ni auditoría).
    (`0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512`, chainId 31337) y UUID del seed alineados a
    `contracts/exports/` y a este documento. Si el contrato cambia de versión, actualizar ABI,
    `operation_service.py`/`sync_service.py`/`results_service.py`, pruebas y este anexo.
-2. **Carril 1 — frontend (pendiente):** consumir esta API, firmar `message` con MetaMask
-   (`personal_sign`), enviar `call.data` a `call.contract_address` desde la cuenta con el rol
-   requerido y adjuntar el txHash real; votar directamente con `castVote(electionId, ballotId,
-   optionId)` (MetaMask, recibo real). `deploy/frontend.Dockerfile` requiere `frontend/` con
-   `npm run build`.
-3. **Infraestructura:** no se desplegó en VPS/testnet. La suite del backend corre con SQLite en
-   memoria + `FakeChainClient`/`httpx.MockTransport` y valida Alembic real sobre SQLite;
-   `docker compose config` fue validado, pero el build de imágenes/Compose completo y las
-   pruebas contra PostgreSQL real y Hardhat no se ejecutaron en este entorno (demonio Docker
-   no disponible). Cualquier despliegue externo requiere autorización y secretos del
+2. **Carril 1 — frontend:** implementado en `frontend/` (Angular + Conecta UI + MetaMask EIP-1193) y con evidencia E2E local contra Hardhat + backend/PostgreSQL; su `public/config.json` sigue en `temporary-demo` para `ng serve`, pero la imagen Docker genera `/config.json` en runtime (`APP_*`, por defecto `api`). Pendiente: prueba con la extensión MetaMask real y el despliegue en Dokploy.
+3. **Infraestructura (validado localmente):** migración y seed probados contra PostgreSQL 16 real; `deploy/docker-compose.yml` levanta db + migrate + api + frontend y, a través de Nginx, responden `/api/v1/health`, login admin y `/elections`; `GET /config.json` se genera en runtime y el proxy `/api/` usa `API_UPSTREAM` con resolver Docker. El build de `deploy/frontend.Dockerfile` se validó con `NPM_TOKEN` real. No se desplegó en VPS/Dokploy ni testnet. Cualquier despliegue externo requiere autorización y secretos del
    propietario.

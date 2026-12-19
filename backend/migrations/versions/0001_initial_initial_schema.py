@@ -2,7 +2,7 @@
 
 Revision ID: 0001_initial
 Revises: 
-Create Date: 2026-12-19 08:32:13.574463
+Create Date: 2026-12-19 12:57:49.747765
 
 """
 from collections.abc import Sequence
@@ -49,9 +49,9 @@ def upgrade() -> None:
     sa.CheckConstraint("level IN ('NACIONAL','DEPARTAMENTAL','CAPITULO')", name='ck_jurisdictions_level'),
     sa.ForeignKeyConstraint(['parent_code'], ['jurisdictions.code'], ),
     sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('chain_jurisdiction_id')
+    sa.UniqueConstraint('chain_jurisdiction_id'),
+    sa.UniqueConstraint('code')
     )
-    op.create_index(op.f('ix_jurisdictions_code'), 'jurisdictions', ['code'], unique=True)
     op.create_table('users',
     sa.Column('id', sa.String(length=36), nullable=False),
     sa.Column('email', sa.String(length=255), nullable=False),
@@ -364,7 +364,6 @@ def downgrade() -> None:
     op.drop_table('colegiados')
     op.drop_index(op.f('ix_users_email'), table_name='users')
     op.drop_table('users')
-    op.drop_index(op.f('ix_jurisdictions_code'), table_name='jurisdictions')
     op.drop_table('jurisdictions')
     op.drop_index(op.f('ix_chain_events_tx_hash'), table_name='chain_events')
     op.drop_index('ix_chain_events_name', table_name='chain_events')

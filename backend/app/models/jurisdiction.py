@@ -19,7 +19,7 @@ class Jurisdiction(Base):
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
-    code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False, index=True)
+    code: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     level: Mapped[str] = mapped_column(String(20), nullable=False)
     # bytes32 on-chain = keccak256(utf8(id)); mismo bytes32 en cedula y en votante
