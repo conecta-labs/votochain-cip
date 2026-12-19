@@ -1,153 +1,161 @@
 {
-  "startedAt": "2026-12-19T16:26:37.652Z",
+  "startedAt": "2026-12-19T17:19:36.177Z",
   "steps": [
     {
-      "at": "2026-12-19T16:26:37.870Z",
+      "at": "2026-12-19T17:19:36.762Z",
       "msg": "Health API: ok | chain_id=31337 | block=5 | code=true"
     },
     {
-      "at": "2026-12-19T16:26:38.697Z",
+      "at": "2026-12-19T17:19:38.617Z",
       "msg": "Roles API -> admin=ADMIN_ELECTORAL, votante=VOTANTE, personero=PERSONERO"
     },
     {
-      "at": "2026-12-19T16:26:44.718Z",
-      "msg": "UI login OK: admin@votochain.demo -> http://127.0.0.1:4300/app/admin"
+      "at": "2026-12-19T17:19:44.926Z",
+      "msg": "UI login OK: admin@votochain.demo -> http://127.0.0.1:8080/app/admin"
     },
     {
-      "at": "2026-12-19T16:26:45.633Z",
+      "at": "2026-12-19T17:19:46.365Z",
       "msg": "Admin conectado con cuenta 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
     },
     {
-      "at": "2026-12-19T16:26:45.710Z",
+      "at": "2026-12-19T17:19:46.468Z",
       "msg": "Acción admin: Registrar elección en cadena"
     },
     {
-      "at": "2026-12-19T16:26:48.709Z",
+      "at": "2026-12-19T17:19:51.095Z",
       "msg": "Acción confirmada (modal cerrado): registrar-eleccion"
     },
     {
-      "at": "2026-12-19T16:26:49.220Z",
+      "at": "2026-12-19T17:19:51.561Z",
       "msg": "Acción admin: Registrar cédula en cadena"
     },
     {
-      "at": "2026-12-19T16:26:53.585Z",
+      "at": "2026-12-19T17:19:57.516Z",
       "msg": "Acción confirmada (modal cerrado): registrar-cedula-1"
     },
     {
-      "at": "2026-12-19T16:26:53.665Z",
+      "at": "2026-12-19T17:19:57.724Z",
       "msg": "Acción admin: Registrar lista/opción en cadena"
     },
     {
-      "at": "2026-12-19T16:26:56.713Z",
+      "at": "2026-12-19T17:20:02.747Z",
       "msg": "Acción confirmada (modal cerrado): registrar-lista-1-1"
     },
     {
-      "at": "2026-12-19T16:26:56.798Z",
+      "at": "2026-12-19T17:20:03.091Z",
       "msg": "Acción admin: Registrar lista/opción en cadena"
     },
     {
-      "at": "2026-12-19T16:26:59.360Z",
+      "at": "2026-12-19T17:20:09.132Z",
       "msg": "Acción confirmada (modal cerrado): registrar-lista-2-1"
     },
     {
-      "at": "2026-12-19T16:26:59.435Z",
+      "at": "2026-12-19T17:20:09.260Z",
       "msg": "Acción admin: Registrar lista/opción en cadena"
     },
     {
-      "at": "2026-12-19T16:27:01.910Z",
+      "at": "2026-12-19T17:20:13.239Z",
       "msg": "Acción confirmada (modal cerrado): registrar-lista-3-1"
     },
     {
-      "at": "2026-12-19T16:27:02.333Z",
+      "at": "2026-12-19T17:20:13.636Z",
       "msg": "Acción admin: Registrar cédula en cadena"
     },
     {
-      "at": "2026-12-19T16:27:04.758Z",
+      "at": "2026-12-19T17:20:20.397Z",
       "msg": "Acción confirmada (modal cerrado): registrar-cedula-2"
     },
     {
-      "at": "2026-12-19T16:27:04.840Z",
+      "at": "2026-12-19T17:20:20.564Z",
       "msg": "Acción admin: Registrar lista/opción en cadena"
     },
     {
-      "at": "2026-12-19T16:27:08.487Z",
+      "at": "2026-12-19T17:20:25.097Z",
       "msg": "Acción confirmada (modal cerrado): registrar-lista-1-2"
     },
     {
-      "at": "2026-12-19T16:27:08.556Z",
+      "at": "2026-12-19T17:20:25.206Z",
       "msg": "Acción admin: Registrar lista/opción en cadena"
     },
     {
-      "at": "2026-12-19T16:27:11.568Z",
+      "at": "2026-12-19T17:20:31.569Z",
       "msg": "Acción confirmada (modal cerrado): registrar-lista-2-2"
     },
     {
-      "at": "2026-12-19T16:27:11.911Z",
+      "at": "2026-12-19T17:20:32.283Z",
       "msg": "Acción admin: Registrar cédula en cadena"
     },
     {
-      "at": "2026-12-19T16:27:15.631Z",
+      "at": "2026-12-19T17:20:38.224Z",
       "msg": "Acción confirmada (modal cerrado): registrar-cedula-3"
     },
     {
-      "at": "2026-12-19T16:27:15.710Z",
+      "at": "2026-12-19T17:20:38.334Z",
       "msg": "Acción admin: Registrar lista/opción en cadena"
     },
     {
-      "at": "2026-12-19T16:27:19.755Z",
+      "at": "2026-12-19T17:20:45.365Z",
       "msg": "Acción confirmada (modal cerrado): registrar-lista-1-3"
     },
     {
-      "at": "2026-12-19T16:27:19.816Z",
+      "at": "2026-12-19T17:20:45.563Z",
       "msg": "Acción admin: Registrar lista/opción en cadena"
     },
     {
-      "at": "2026-12-19T16:27:24.016Z",
+      "at": "2026-12-19T17:20:50.987Z",
       "msg": "Acción confirmada (modal cerrado): registrar-lista-2-3"
     },
     {
-      "at": "2026-12-19T16:27:24.546Z",
+      "at": "2026-12-19T17:20:51.775Z",
       "msg": "Acción admin: Registrar votante en el padrón on-chain"
     },
     {
-      "at": "2026-12-19T16:27:28.871Z",
+      "at": "2026-12-19T17:20:56.175Z",
       "msg": "Acción confirmada (modal cerrado): registrar-votante"
     },
     {
-      "at": "2026-12-19T16:27:32.580Z",
-      "msg": "UI login OK: votante1@votochain.demo -> http://127.0.0.1:4300/app/votante"
+      "at": "2026-12-19T17:20:59.635Z",
+      "msg": "UI login OK: votante1@votochain.demo -> http://127.0.0.1:8080/app/votante"
     },
     {
-      "at": "2026-12-19T16:27:34.812Z",
+      "at": "2026-12-19T17:21:03.603Z",
       "msg": "Acción admin: Emitir credencial electoral (SBT)"
     },
     {
-      "at": "2026-12-19T16:27:42.532Z",
+      "at": "2026-12-19T17:21:09.668Z",
       "msg": "Acción confirmada (modal cerrado): emitir-sbt"
     },
     {
-      "at": "2026-12-19T16:27:45.037Z",
+      "at": "2026-12-19T17:21:14.803Z",
+      "msg": "UI login OK: votante2@votochain.demo -> http://127.0.0.1:8080/app/votante"
+    },
+    {
+      "at": "2026-12-19T17:21:21.095Z",
+      "msg": "Revocación de billetera de votante2 verificada"
+    },
+    {
+      "at": "2026-12-19T17:21:25.063Z",
       "msg": "Acción admin: Abrir elección en cadena"
     },
     {
-      "at": "2026-12-19T16:27:48.761Z",
+      "at": "2026-12-19T17:21:28.895Z",
       "msg": "Acción confirmada (modal cerrado): abrir-eleccion"
     },
     {
-      "at": "2026-12-19T16:27:58.261Z",
-      "msg": "UI login OK: votante1@votochain.demo -> http://127.0.0.1:4300/app/votante"
+      "at": "2026-12-19T17:21:36.379Z",
+      "msg": "UI login OK: votante1@votochain.demo -> http://127.0.0.1:8080/app/votante"
     },
     {
-      "at": "2026-12-19T16:28:01.911Z",
+      "at": "2026-12-19T17:21:41.914Z",
       "msg": "Acción admin: Cerrar elección en cadena"
     },
     {
-      "at": "2026-12-19T16:28:06.822Z",
+      "at": "2026-12-19T17:21:44.116Z",
       "msg": "Acción confirmada (modal cerrado): cerrar-eleccion"
     },
     {
-      "at": "2026-12-19T16:28:12.324Z",
-      "msg": "UI login OK: personero@votochain.demo -> http://127.0.0.1:4300/app/auditoria"
+      "at": "2026-12-19T17:21:48.330Z",
+      "msg": "UI login OK: personero@votochain.demo -> http://127.0.0.1:8080/app/auditoria"
     }
   ],
   "assertions": [
@@ -168,6 +176,11 @@
     },
     {
       "label": "Login API votante1@votochain.demo",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "label": "Login API votante2@votochain.demo",
       "ok": true,
       "detail": "status=200"
     },
@@ -297,6 +310,41 @@
       "detail": "EMITIDA"
     },
     {
+      "label": "GET /wallet/status",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "label": "Backend: billetera de votante2 vinculada a cuenta Hardhat #3",
+      "ok": true,
+      "detail": "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+    },
+    {
+      "label": "GET /wallet/status",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "label": "Backend: billetera de votante2 revocada (DELETE /admin/users/{id}/wallet)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "GET /admin/users",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "label": "PATCH /admin/users/{id} vía UI actualizó nombre y estado",
+      "ok": true,
+      "detail": "{\"name\":\"Votante Demo 6 Editado\",\"status\":\"INACTIVO\"}"
+    },
+    {
+      "label": "Restauración de votante6 vía API",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
       "label": "Contrato: getElectionState=1 (Abierta)",
       "ok": true,
       "detail": ""
@@ -338,6 +386,11 @@
     },
     {
       "label": "Cédula ya votada: no hay botón \"Revisar y emitir voto\" (doble voto bloqueado en UI)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "DELETE /admin/users/{id}/wallet bloqueado muestra el error del backend en la UI",
       "ok": true,
       "detail": ""
     },
@@ -442,6 +495,46 @@
       "detail": "{\"total\":1,\"blank\":0,\"list1\":1}"
     },
     {
+      "label": "GET /audit/log?limit=100",
+      "ok": true,
+      "detail": "status=200"
+    },
+    {
+      "label": "Bitácora API contiene acción DEMO_SEEDED",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "Bitácora API contiene acción USER_UPDATED",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "Bitácora API contiene acción WALLET_LINKED",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "Bitácora API contiene acción WALLET_REVOKED",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "Bitácora API contiene acción OPERATION_CREATED",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "Bitácora API contiene acción OPERATION_CONFIRMED",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "Bitácora API sin claves sensibles (contraseñas, tokens, firmas, selección)",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "label": "Auditoría UI: estado de elección cerrada visible",
       "ok": true,
       "detail": ""
@@ -472,14 +565,30 @@
       "detail": ""
     },
     {
+      "label": "Auditoría UI: sección Bitácora administrativa visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "label": "Auditoría UI: bitácora muestra OPERATION_CONFIRMED",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "label": "Contrato: getVoterIdByWallet(cuenta #1)=keccak256(uuid votante1)",
       "ok": true,
       "detail": ""
     }
   ],
   "errors": [],
-  "consoleIssues": [],
-  "finishedAt": "2026-12-19T16:28:16.351Z",
+  "consoleIssues": [
+    {
+      "label": "admin",
+      "type": "console",
+      "text": "Failed to load resource: the server responded with a status of 409 (Conflict)"
+    }
+  ],
+  "finishedAt": "2026-12-19T17:21:53.507Z",
   "ok": true,
   "voteTxHash": "0x21cb44a67e308383f1de27989e6132475e07b7fa3120c79e3a4c00a36d7daa43",
   "events": [

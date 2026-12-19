@@ -598,6 +598,19 @@
                 }
               </ng-template>
 
+              <ng-template uiTableCell="actions" let-row>
+                <div class="flex flex-wrap justify-end gap-2">
+                  <ui-button variant="outline" size="sm" icon="settings" (btnClick)="openEditUser(row)">
+                    Editar
+                  </ui-button>
+                  @if (row.walletAddress) {
+                    <ui-button variant="outline" size="sm" icon="shield-alert" (btnClick)="requestRevokeWallet(row)">
+                      Revocar billetera
+                    </ui-button>
+                  }
+                </div>
+              </ng-template>
+
               <ng-template uiTableMobileCard let-row>
                 <div class="space-y-2 p-4">
                   <div class="flex flex-wrap items-start justify-between gap-2">
@@ -613,6 +626,16 @@
                   @if (row.walletAddress) {
                     <p class="break-all font-mono text-xs text-foreground">{{ short(row.walletAddress, 14, 8) }}</p>
                   }
+                  <div class="flex flex-wrap gap-2 border-t border-border pt-3">
+                    <ui-button variant="outline" size="sm" icon="settings" (btnClick)="openEditUser(row)">
+                      Editar
+                    </ui-button>
+                    @if (row.walletAddress) {
+                      <ui-button variant="outline" size="sm" icon="shield-alert" (btnClick)="requestRevokeWallet(row)">
+                        Revocar billetera
+                      </ui-button>
+                    }
+                  </div>
                 </div>
               </ng-template>
             </ui-table>
@@ -684,6 +707,53 @@
   </div>
 </ui-modal>
 
+<!-- ── Modal de revocación de billetera ──────────────────────────── -->
+<ui-modal
+  [isOpen]="revokeTarget() !== null"
+  title="Revocar billetera vinculada"
+  [subtitle]="revokeTarget()?.email ?? ''"
+  icon="shield-alert"
+  maxWidth="lg"
+  [closeDisabled]="revokeBusy()"
+  (closeModal)="closeRevokeWallet()"
+>
+  @if (revokeTarget(); as target) {
+    <div class="space-y-4">
+      @if (revokeError()) {
+        <ui-alert
+          tone="danger"
+          icon="alert-circle"
+          title="No se pudo revocar la billetera"
+          [message]="revokeError() ?? ''"
+        />
+      }
+      <p class="text-sm leading-relaxed text-foreground">
+        Se revocará el vínculo activo de <strong>{{ target.fullName }}</strong> con la billetera
+        <code class="break-all font-mono text-xs font-semibold">{{ target.walletAddress }}</code>. El colegiado
+        deberá vincular una billetera de nuevo para operar en la elección.
+      </p>
+      <ui-alert
+        tone="warning"
+        icon="alert-triangle"
+        title="Reglas del backend"
+        message="La revocación se rechaza con 409 si existe una elección abierta o si la identidad ya tiene vínculo on-chain (padrón o credencial). No borra la dirección del historial de identidad."
+      />
+    </div>
+  }
+  <div modal-footer class="w-full">
+    <ui-button variant="outline" [disabled]="revokeBusy()" (btnClick)="closeRevokeWallet()">Cancelar</ui-button>
+    <ui-button
+      variant="danger"
+      icon="shield-alert"
+      [loading]="revokeBusy()"
+      [disabled]="revokeBusy()"
+      (btnClick)="confirmRevokeWallet()"
+    >
+      Revocar billetera
+    </ui-button>
+  </div>
+</ui-modal>
+
 <!-- ── Modal de creación ───────────────────────────────────────────── -->
 <ui-modal
   [isOpen]="formModalOpen()"
@@ -737,13 +807,30 @@
           <ui-form-field label="Descripción" [required]="true" [error]="formErrorFor(ballotForm, 'description')">
             <ui-input formControlName="description" placeholder="Qué elige el votante en esta cédula" />
           </ui-form-field>
-          <ui-form-field
-            label="Código de jurisdicción (backend)"
-            hint="Nacional: déjalo vacío. Departamental/Capítulo: código de la jurisdicción (ej. LIMA o LIMA_CENTRO)."
-            [error]="formErrorFor(ballotForm, 'jurisdictionCode')"
-          >
-            <ui-input formControlName="jurisdictionCode" placeholder="Ej. LIMA_CENTRO" />
-          </ui-form-field>
+          @if (ballotNeedsJurisdiction()) {
+            <ui-form-field
+              label="Jurisdicción de la cédula"
+              hint="Listado real de GET /jurisdictions (departamentos o capítulos según el tipo de cédula)."
+              [required]="true"
+              [error]="formErrorFor(ballotForm, 'jurisdictionCode')"
+            >
+              <ui-searchable-select
+                [items]="ballotJurisdictionOptions()"
+                labelKey="label"
+                valueKey="value"
+                [value]="ballotForm.controls.jurisdictionCode.value"
+                [allowClear]="false"
+                placeholder="Selecciona la jurisdicción"
+                dropdownStrategy="popover"
+                (valueChange)="onBallotJurisdictionChange($event)"
+              />
+            </ui-form-field>
+          } @else {
+            <p class="rounded-ui border border-border bg-surface-subtle px-3.5 py-3 text-xs leading-relaxed text-muted-foreground">
+              Cédula <strong class="text-foreground">Nacional</strong>: no requiere jurisdicción; el contrato usa
+              <code class="rounded bg-muted px-1 py-0.5 font-mono text-foreground">bytes32(0)</code>.
+            </p>
+          }
         </ui-form-grid>
       }
 
@@ -795,11 +882,37 @@
                 <ui-form-field label="Código CIP ficticio" [error]="formErrorFor(userForm, 'cipCode')">
                   <ui-input formControlName="cipCode" placeholder="Ej. CIP-DEMO-0001" />
                 </ui-form-field>
-                <ui-form-field label="Código de departamento" hint="Código de jurisdicción del backend (ej. LIMA, AREQUIPA)." [error]="formErrorFor(userForm, 'region')">
-                  <ui-input formControlName="region" placeholder="LIMA" />
+                <ui-form-field
+                  label="Departamento"
+                  hint="Listado real de GET /jurisdictions."
+                  [error]="formErrorFor(userForm, 'region')"
+                >
+                  <ui-searchable-select
+                    [items]="departmentOptions()"
+                    labelKey="label"
+                    valueKey="value"
+                    [value]="userForm.controls.region.value"
+                    [allowClear]="false"
+                    placeholder="Selecciona departamento"
+                    dropdownStrategy="popover"
+                    (valueChange)="onUserRegionChange($event)"
+                  />
                 </ui-form-field>
-                <ui-form-field label="Código de capítulo" hint="Código de jurisdicción del backend (ej. LIMA_CENTRO)." [error]="formErrorFor(userForm, 'chapter')">
-                  <ui-input formControlName="chapter" placeholder="LIMA_CENTRO" />
+                <ui-form-field
+                  label="Capítulo"
+                  hint="Listado real de GET /jurisdictions."
+                  [error]="formErrorFor(userForm, 'chapter')"
+                >
+                  <ui-searchable-select
+                    [items]="chapterOptions()"
+                    labelKey="label"
+                    valueKey="value"
+                    [value]="userForm.controls.chapter.value"
+                    [allowClear]="false"
+                    placeholder="Selecciona capítulo"
+                    dropdownStrategy="popover"
+                    (valueChange)="onUserChapterChange($event)"
+                  />
                 </ui-form-field>
               </ui-form-grid>
             </div>
@@ -809,6 +922,72 @@
           La contraseña se envía a FastAPI para ser hasheada y no se guarda en el frontend ni en la cadena. La
           billetera se vincula después desde la sesión del usuario con firma de desafío.
         </p>
+      }
+
+      @case ('edit-user') {
+        <ui-form-grid [columns]="2" gap="md">
+          <ui-form-field label="Nombre completo" [required]="true" [error]="formErrorFor(editUserForm, 'fullName')">
+            <ui-input formControlName="fullName" [autofocus]="true" />
+          </ui-form-field>
+          <ui-form-field label="Estado de la cuenta" [required]="true">
+            <ui-radio-group formControlName="status" [options]="statusOptions" orientation="horizontal" />
+          </ui-form-field>
+        </ui-form-grid>
+        <ui-form-field
+          label="Nueva contraseña (opcional)"
+          hint="Déjala vacía para conservar la actual. Si la defines, mínimo 8 caracteres."
+          [error]="formErrorFor(editUserForm, 'password')"
+        >
+          <ui-input
+            formControlName="password"
+            type="password"
+            autocomplete="new-password"
+            placeholder="Sin cambios"
+          />
+        </ui-form-field>
+        @if (editingUser()?.role === 'VOTANTE') {
+          <ui-form-grid [columns]="2" gap="md">
+            <ui-form-field
+              label="Departamento"
+              hint="Solo modificable si el colegiado no está en ningún padrón."
+            >
+              <ui-searchable-select
+                [items]="departmentOptions()"
+                labelKey="label"
+                valueKey="value"
+                [value]="editUserForm.controls.region.value"
+                [allowClear]="false"
+                placeholder="Selecciona departamento"
+                dropdownStrategy="popover"
+                (valueChange)="onEditUserRegionChange($event)"
+              />
+            </ui-form-field>
+            <ui-form-field
+              label="Capítulo"
+              hint="Solo modificable si el colegiado no está en ningún padrón."
+            >
+              <ui-searchable-select
+                [items]="chapterOptions()"
+                labelKey="label"
+                valueKey="value"
+                [value]="editUserForm.controls.chapter.value"
+                [allowClear]="false"
+                placeholder="Selecciona capítulo"
+                dropdownStrategy="popover"
+                (valueChange)="onEditUserChapterChange($event)"
+              />
+            </ui-form-field>
+          </ui-form-grid>
+          <p class="text-xs leading-relaxed text-muted-foreground">
+            Cambiar la jurisdicción de un colegiado ya incluido en un padrón será rechazado por el backend (409).
+          </p>
+        }
+        @if (editingUser(); as target) {
+          <p class="rounded-ui border border-border bg-surface-subtle px-3.5 py-2.5 text-xs text-muted-foreground">
+            Correo: <strong class="text-foreground">{{ target.email }}</strong> · Rol:
+            <strong class="text-foreground">{{ roleText(target.role) }}</strong>. El correo y el rol no se editan en el MVP.
+          </p>
+        }
       }
     }
   </form>

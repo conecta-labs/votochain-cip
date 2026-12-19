@@ -8,6 +8,7 @@
  */
 import {
   AuditEvent,
+  AuditLogEntry,
   Ballot,
   BallotOption,
   BallotResult,
@@ -15,6 +16,7 @@ import {
   CredentialStatus,
   Election,
   ElectionChainSnapshot,
+  Jurisdiction,
   RollEntry,
   User,
   VoterChainStatus,
@@ -378,6 +380,86 @@ export function demoAuditEvents(): readonly AuditEvent[] {
       chainId: 31337,
       contractAddress: null,
       source: 'temporary-demo',
+    },
+  ];
+}
+
+/** Jurisdicciones demo (mismos códigos que el seed del backend; IDs on-chain no reales). */
+export const DEMO_JURISDICTIONS: readonly Jurisdiction[] = [
+  {
+    id: 'a1000000-0000-4000-8000-000000000001',
+    code: 'NACIONAL',
+    name: 'Perú (ficticio)',
+    level: 'NACIONAL',
+    parentCode: null,
+    chainJurisdictionId: 'demo-sin-cadena',
+  },
+  {
+    id: 'a0000000-0000-4000-8000-000000000001',
+    code: 'LIMA',
+    name: 'Lima',
+    level: 'DEPARTAMENTAL',
+    parentCode: 'NACIONAL',
+    chainJurisdictionId: 'demo-sin-cadena',
+  },
+  {
+    id: 'a0000000-0000-4000-8000-000000000002',
+    code: 'AREQUIPA',
+    name: 'Arequipa',
+    level: 'DEPARTAMENTAL',
+    parentCode: 'NACIONAL',
+    chainJurisdictionId: 'demo-sin-cadena',
+  },
+  {
+    id: 'c0000000-0000-4000-8000-000000000001',
+    code: 'CAP_LIMA_CENTRO',
+    name: 'Lima Centro',
+    level: 'CAPITULO',
+    parentCode: 'LIMA',
+    chainJurisdictionId: 'demo-sin-cadena',
+  },
+  {
+    id: 'c0000000-0000-4000-8000-000000000002',
+    code: 'CAP_LIMA_NORTE',
+    name: 'Lima Norte',
+    level: 'CAPITULO',
+    parentCode: 'LIMA',
+    chainJurisdictionId: 'demo-sin-cadena',
+  },
+  {
+    id: 'c0000000-0000-4000-8000-000000000003',
+    code: 'CAP_AREQUIPA_SUR',
+    name: 'Arequipa Sur',
+    level: 'CAPITULO',
+    parentCode: 'AREQUIPA',
+    chainJurisdictionId: 'demo-sin-cadena',
+  },
+];
+
+/** Bitácora administrativa demo: solo lectura, marcada como proyección local. */
+export function demoAuditLog(): AuditLogEntry[] {
+  return [
+    {
+      id: 'demo-log-1',
+      actorUserId: null,
+      actorRole: 'SYSTEM',
+      action: 'DEMO_SEEDED',
+      entityType: 'system',
+      entityId: DEMO_ELECTION_ID,
+      electionId: DEMO_ELECTION_ID,
+      details: { origen: 'temporary-demo' },
+      createdAt: '2026-12-19T12:00:00.000Z',
+    },
+    {
+      id: 'demo-log-2',
+      actorUserId: null,
+      actorRole: 'ADMIN_ELECTORAL',
+      action: 'USER_UPDATED',
+      entityType: 'user',
+      entityId: 'demo-user',
+      electionId: null,
+      details: { changed_fields: ['full_name'] },
+      createdAt: '2026-12-19T12:10:00.000Z',
     },
   ];
 }

@@ -4,6 +4,7 @@ import { AppError } from '../errors/app-error';
 import { AuthSessionStore } from '../auth/auth-session.store';
 import {
   AuditEvent,
+  AuditLogEntry,
   Ballot,
   BallotOption,
   ChainOperation,
@@ -12,9 +13,12 @@ import {
   CreateOptionInput,
   CreateUserInput,
   Election,
+  Jurisdiction,
   OperationCreateInput,
+  RevokedWallet,
   RollEntry,
   SyncTransaction,
+  UpdateUserInput,
   User,
   VoterContext,
   WalletChallenge,
@@ -22,8 +26,10 @@ import {
 } from '../models/electoral.models';
 import {
   DEMO_ELECTIONS,
+  DEMO_JURISDICTIONS,
   DEMO_USERS,
   demoAuditEvents,
+  demoAuditLog,
   demoRollEntries,
   demoVoterContext,
 } from './demo-data';
@@ -65,6 +71,22 @@ export class TemporaryElectoralApi extends ElectoralApi {
 
   async listAuditEvents(_electionId: string): Promise<AuditEvent[]> {
     return demoAuditEvents().map((event) => ({ ...event }));
+  }
+
+  async listAuditLog(_electionId?: string | null, _limit?: number): Promise<AuditLogEntry[]> {
+    return demoAuditLog().map((entry) => ({ ...entry, details: { ...entry.details } }));
+  }
+
+  async listJurisdictions(): Promise<Jurisdiction[]> {
+    return DEMO_JURISDICTIONS.map((item) => ({ ...item }));
+  }
+
+  updateUser(_userId: string, _input: UpdateUserInput): Promise<User> {
+    return Promise.reject(demoReadOnly('Editar usuario'));
+  }
+
+  revokeUserWallet(_userId: string, _reason?: string): Promise<RevokedWallet> {
+    return Promise.reject(demoReadOnly('Revocar billetera'));
   }
 
   async listSyncTransactions(_electionId: string): Promise<SyncTransaction[]> {

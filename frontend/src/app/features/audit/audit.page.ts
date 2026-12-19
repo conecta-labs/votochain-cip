@@ -36,6 +36,7 @@ import { toAppError } from '../../core/errors/app-error';
 import {
   AuditEvent,
   AuditEventType,
+  AuditLogEntry,
   ELECTION_STATE,
   ELECTION_STATE_LABELS,
   SyncTransaction,
@@ -250,6 +251,17 @@ export class AuditPage implements OnInit {
     { key: 'txHash', header: 'Transacción', minWidth: '190px' },
     { key: 'createdAt', header: 'Creada', minWidth: '160px' },
   ];
+  readonly auditLogColumns: UiTableColumn<AuditLogEntry>[] = [
+    { key: 'createdAt', header: 'Fecha', sortable: true, minWidth: '160px' },
+    { key: 'action', header: 'Acción', sortable: true, minWidth: '200px' },
+    { key: 'entityType', header: 'Entidad', width: '140px' },
+    { key: 'actorRole', header: 'Actor', width: '160px' },
+    { key: 'details', header: 'Detalle saneado', minWidth: '240px' },
+  ];
+  readonly auditLog = computed<AuditLogEntry[]>(() => {
+    const list = [...(this.data()?.auditLog ?? [])];
+    return list.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  });
   readonly events = computed<AuditEvent[]>(() => {
     const list = [...(this.data()?.events ?? [])];
     return list.sort((a, b) => {
@@ -322,6 +334,17 @@ export class AuditPage implements OnInit {
 
   numberLabel(value: number): string {
     return formatNumber(value);
+  }
+
+  detailsLabel(details: Record<string, unknown>): string {
+    const keys = Object.keys(details ?? {});
+    if (keys.length === 0) return '—';
+    try {
+      const raw = JSON.stringify(details);
+      return raw.length > 180 ? `${raw.slice(0, 177)}…` : raw;
+    } catch {
+      return '—';
+    }
   }
 
   async load(electionId: string | null, preserve = false): Promise<void> {

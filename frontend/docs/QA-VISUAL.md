@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-19. Navegador: Chrome headless vía Playwright Core (script temporal fuera del repo). Build evaluado: **producción** (`npm run build`, servida estáticamente con fallback SPA) y también dev-server.
 
-> Nota: este documento cubre el QA visual en modo `temporary-demo` (sin backend). La prueba funcional contra Hardhat + contratos v1.0.0 + PostgreSQL/FastAPI + seed con MetaMask EIP-1193 firmando de verdad está en [`E2E-INTEGRACION.md`](E2E-INTEGRACION.md) (65 aserciones, 0 errores de consola).
+> Nota: este documento cubre el QA visual en modo `temporary-demo` (sin backend). La prueba funcional contra Hardhat + contratos v1.0.0 + PostgreSQL/FastAPI + seed y el stack Docker Compose + Nginx con MetaMask EIP-1193 firmando de verdad está en [`E2E-INTEGRACION.md`](E2E-INTEGRACION.md) (84 aserciones).
 
 ## Resultado
 
@@ -32,6 +32,8 @@ Fecha: 2026-12-19. Navegador: Chrome headless vía Playwright Core (script tempo
 Detalle numérico por vista: [`qa-results.json`](qa/qa-results.json).
 
 ## Recorridos verificados
+
+> Actualización (misma fecha): las vistas de administración (Usuarios con columna **Acciones**) y auditoría (sección **Bitácora administrativa**) se volvieron a medir tras integrar `GET /jurisdictions`, `PATCH /admin/users/{id}`, `DELETE /admin/users/{id}/wallet` y `GET /audit/log`: **21/21 OK, 0 overflow, 0 errores de consola** (`qa-results.json` actualizado).
 
 1. Portal → Login → login demo Votante → redirección forzada a `/app/conectar` (MetaMask sin autorizar) → clic **Conectar MetaMask** → redirección automática a `/app/votante`.
 2. Panel del votante: credencial SBT demo marcada, billetera conectada/vinculada, progreso 1/3 (Nacional ya votada en datos demo), cédulas disponibles para Departamental y Capítulo.

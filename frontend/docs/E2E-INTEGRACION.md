@@ -1,20 +1,22 @@
 # E2E de integración real — VotoChain CIP Frontend (Carril 1)
 
-Fecha: 2026-12-19. Prueba ejecutada con el stack real levantado:
+Fecha: 2026-12-19. Prueba ejecutada con el stack completo real levantado con Docker Compose:
 
 | Componente | Detalle |
 |---|---|
-| Cadena | Hardhat node local `chainId 31337` (`http://127.0.0.1:8545`) |
+| Cadena | Hardhat local `chainId 31337` (`http://127.0.0.1:8545`) |
 | Contratos | ABI v1.0.0 desplegados con `npm run deploy:local`: `VotoChainCredential 0x5FbDB2315678afecb367f032d93F642f64180aa3`, `VotoChainElection 0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512` |
-| Backend | FastAPI en Docker Compose (`docker compose -f deploy/docker-compose.yml`), `http://127.0.0.1:8000/api/v1`, PostgreSQL 16 + migraciones + `seed_demo` |
-| Frontend | Build de producción (`npm run build`) servido en `http://127.0.0.1:4300` con `config.json` de `api` (`allowTemporaryDemo:false`) aplicado solo sobre `dist/` para la prueba; `public/config.json` del repo sigue en `temporary-demo` |
-| Navegador | Chrome headless vía Playwright Core (script temporal fuera del repo) |
+| Backend | `docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build` (PostgreSQL 16 + migración + FastAPI + worker embebido) |
+| Frontend | Contenedor `frontend` (build Angular en Docker + Nginx) en `http://127.0.0.1:8080`; `config.json` generado en runtime con `apiUrl: /api/v1` (proxy Nginx → `api:8000`) |
+| Datos | `--profile seed run --rm seed` (`python -m app.scripts.seed_demo`) |
+| Navegador | Chrome headless vía Playwright Core + puente EIP-1193 en el arnés (firma real con cuentas de prueba Hardhat #0..#3; las claves solo viven en el script temporal fuera del repo) |
 
-El arnés E2E inyecta un puente **EIP-1193** solo en el contexto de Playwright. El puente implementa `eth_requestAccounts`, `eth_chainId`, `personal_sign` (firma EIP-191 real con `ethers.Wallet`) y `eth_sendTransaction` (firma y envía con cuentas de prueba Hardhat #0 admin/emisor, #1 votante y #2 personero), y reenvía las lecturas al RPC local. La app sigue usando exclusivamente `window.ethereum`. **Las claves de prueba Hardhat solo viven en el script temporal fuera del repo; no están en el repositorio.**
+El arnés E2E inyecta un puente **EIP-1193** solo en el contexto de Playwright. El puente implementa `eth_requestAccounts`, `eth_chainId`, `personal_sign` (EIP-191 real con `ethers.Wallet`) y `eth_sendTransaction` (firma y envía con cuentas de prueba Hardhat #0 admin/emisor, #1 votante1, #2 personero y #3 votante2), y reenvía las lecturas al RPC local. La app sigue usando exclusivamente `window.ethereum`. **Las claves de prueba Hardhat solo viven en el script temporal fuera del repo; no están en el repositorio.**
 
 ## Resultado
 
-- **65 aserciones en verde, 37 pasos registrados, 0 errores de consola ni `pageerror`.**
+- **84 aserciones en verde, 39 pasos registrados.**
+- **0 `pageerror`**; en la corrida se registró 1 mensaje de consola de red (`Failed to load resource: 409`) producido intencionalmente por la prueba negativa de revocación bloqueada; la UI mostró el error del backend y el arnés ya lo clasifica como `expectedHttpConsole` (el JSON de evidencia conserva el volcado previo al filtro).
 - Reporte: [`qa/e2e/e2e-report.json`](qa/e2e/e2e-report.json).
 - Capturas: [`qa/e2e/`](qa/e2e/).
 
@@ -26,39 +28,42 @@ El arnés E2E inyecta un puente **EIP-1193** solo en el contexto de Playwright. 
 | `04-cedula-nacional.png` | Cédula Consejo Nacional abierta para votar |
 | `05-comprobante.png` | Comprobante con `txHash`, bloque, `logIndex`, evento `VoteCast` verificado y aviso de no anonimato |
 | `05b-cedula-ya-votada.png` | Cédula ya votada en una sesión nueva: sin botón de emisión (doble voto bloqueado en UI) |
-| `06-auditoria.png` | Auditoría del personero: resultados, eventos `VoteCast`/`ElectionClosed` y operaciones confirmadas |
+| `06-auditoria.png` | Auditoría del personero: resultados, eventos, operaciones confirmadas y **bitácora administrativa** |
 
-## Recorrido verificado (corrida limpia desde cero)
+## Recorrido verificado (corrida completa)
 
-1. **Salud**: `/api/v1/health` OK con cadena alcanzable y contrato presente; RPC responde `chainId 31337`; login API de admin, votante1 y personero.
-2. **Gate MetaMask**: login admin → `/app/conectar?returnUrl=/app/admin` → clic **Conectar MetaMask** → `/app/admin`.
+1. **Salud**: `/api/v1/health` vía Nginx OK con cadena alcanzable y contrato presente; RPC `chainId 31337`; logins API admin, votante1, votante2 y personero.
+2. **Gate MetaMask**: login admin → `/app/conectar` → **Conectar MetaMask** → `/app/admin`.
 3. **Operaciones administrativas por backend + MetaMask** (cada una abrió modal, firmó el `call.data` real y esperó recibo + verificación del backend):
    - `REGISTRAR_ELECCION` (1), `REGISTRAR_CEDULA` (3), `REGISTRAR_LISTA` (7), `HABILITAR_PARTICIPANTE` (1), `EMITIR_CREDENCIAL` (1), `ABRIR_ELECCION` (1), `CERRAR_ELECCION` (1).
    - Backend: **15/15 operaciones `confirmed`** con `tx_hash` real; `electionExists=true`, `isVoterRegistered=true`, `hasValidCredential=true`, estado on-chain `1 → 2`.
-4. **Vinculación de billetera**: login votante1 → gate → panel → **Firmar y vincular billetera** → `POST /wallet/challenge` + `personal_sign` real + `POST /wallet/verify` → backend confirma billetera `0x70997970C51812dc3A010C7d01b50e0d17dc79C8` (cuenta Hardhat #1) y el contrato resuelve `getVoterIdByWallet` = `keccak256(uuid votante1)`.
-5. **Voto directo**: cédula **Consejo Nacional** → selección **Lista 1 - Ingeniería Digital** → modal con checkbox → `castVote` firmado por la cuenta #1 (sin pasar por el backend) → comprobante con `txHash 0x21cb44a67e308383f1de27989e6132475e07b7fa3120c79e3a4c00a36d7daa43`, `status=1`, evento `VoteCast` verificado y aviso explícito de no anonimato.
-   - Contrato: `hasVoted=true`; `getBallotTally` = `[1, 0, 0]` para Lista 1/2/3 y `blankVotes=0`.
-   - Backend: ninguna operación de voto; `GET /elections/{id}/results` responde `authoritative=true, source=smart_contract`, Consejo Nacional `total_votes=1`, Lista 1 `votes=1`.
-6. **Doble voto**: en una segunda sesión del votante (sin comprobante local) el panel muestra la cédula como votada sin enlace **Abrir cédula**; **Ver estado** lleva a la cédula con el aviso *Ya emitiste tu voto en esta cédula* y sin botón **Revisar y emitir voto**.
-7. **Cierre**: admin cierra la elección (modal + firma); el panel del votante refleja *La elección está cerrada*.
-8. **Auditoría (personero)**: worker indexa `ElectionCreated`, `BallotCreated` (3), `OptionAdded` (7), `VoterRegistered`, `CredentialIssued`, `ElectionOpened`, `VoteCast`, `ElectionClosed`. El evento `VoteCast` indexado **no contiene `voterId` ni wallet** (`args = {electionId, ballotId, optionId, es_blanco}`). La UI de auditoría muestra el estado cerrado, resultados con Lista 1, eventos y contador.
+4. **Vinculación de billetera**: votante1 → gate → panel → **Firmar y vincular billetera** → `POST /wallet/challenge` + `personal_sign` real + `POST /wallet/verify` → billetera `0x7099…79C8` (cuenta Hardhat #1); `getVoterIdByWallet` = `keccak256(uuid votante1)`.
+5. **Usuarios — nuevas acciones cubiertas**:
+   - **Revocar billetera (éxito)**: votante2 vincula su cuenta Hardhat #3 y el admin revoca el vínculo desde la pestaña **Usuarios**; `DELETE /admin/users/{id}/wallet` responde OK, `GET /wallet/status` queda `wallet=null` y la fila desaparece del botón.
+   - **Editar usuario (`PATCH /admin/users/{id}`)**: el admin abre **Editar** en votante6, cambia nombre y estado a `INACTIVO`, guarda y la API devuelve `full_name="Votante Demo 6 Editado"`, `status="INACTIVO"` (luego se restaura por API).
+   - **Revocar billetera bloqueada**: con elección abierta/vínculo on-chain, intentar revocar la billetera de votante1 devuelve `409` y el modal muestra el mensaje del backend (*No se pudo revocar la billetera…*).
+6. **Jurisdicciones**: los formularios de cédula y usuario cargan las jurisdicciones reales de `GET /jurisdictions` (selector `ui-searchable-select` de departamento/capítulo/ámbito), no texto libre.
+7. **Voto directo**: cédula **Consejo Nacional** → **Lista 1 - Ingeniería Digital** → modal + checkbox → `castVote` firmado por la cuenta #1 (sin backend) → comprobante `txHash 0x21cb44a67e308383f1de27989e6132475e07b7fa3120c79e3a4c00a36d7daa43`, `status=1`, `VoteCast` verificado y aviso de no anonimato.
+   - Contrato: `hasVoted=true`; `getBallotTally` = `[1, 0, 0]` y `blankVotes=0`.
+   - Backend: ninguna operación de voto; `/results` responde `authoritative=true, source=smart_contract`, total Consejo Nacional 1, Lista 1 = 1.
+8. **Doble voto**: una segunda sesión del votante (sin comprobante local) muestra la cédula como votada sin enlace **Abrir cédula**; **Ver estado** muestra *Ya emitiste tu voto en esta cédula* y no ofrece botón de emisión.
+9. **Cierre**: admin cierra la elección; el panel del votante refleja *La elección está cerrada*.
+10. **Auditoría (personero)**: worker indexa `ElectionCreated`, `BallotCreated` (3), `OptionAdded` (7), `VoterRegistered`, `CredentialIssued`, `ElectionOpened`, `VoteCast`, `ElectionClosed`; `VoteCast` indexado **sin `voterId` ni wallet** (`args = {electionId, ballotId, optionId, es_blanco}`).
+11. **Bitácora administrativa (`GET /audit/log`)**: la UI muestra la sección **Bitácora administrativa** (tabla paginada) y la API contiene `DEMO_SEEDED`, `USER_UPDATED`, `WALLET_LINKED`, `WALLET_REVOKED`, `OPERATION_CREATED`, `OPERATION_CONFIRMED`; el arnés verifica que no haya claves sensibles (contraseñas, tokens, firmas, selección).
 
-## Hallazgo bloqueante del backend (Carril 2) y workaround de prueba
+## Migración PostgreSQL y Docker Compose
 
-La migración inicial del backend falla en un PostgreSQL limpio:
+El bug de migración detectado en la primera prueba (FK `parent_code → jurisdictions.code` sin restricción única previa) quedó **corregido en el commit `c897e89`** (`sa.UniqueConstraint('code')` antes de la FK + prueba de regresión en `backend/tests/test_migrations.py`). En esta validación la migración corrió dentro del contenedor `migrate` sobre un PostgreSQL limpio y el backend arrancó healthy. `deploy/frontend.Dockerfile` también quedó actualizado en ese commit: build con `NPM_TOKEN` (build arg, no se hornea en runtime) y `config.json` generado por `deploy/docker-entrypoint.d/40-votochain-config.sh`. Se agregó `.dockerignore` en la raíz para excluir `node_modules`, `dist` y artefactos locales del contexto de build.
 
-```text
-sqlalchemy.exc.ProgrammingError: there is no unique constraint matching given keys for referenced table "jurisdictions"
-```
+## Extensión MetaMask real — avance y límite de automatización
 
-Causa: `backend/migrations/versions/0001_initial_initial_schema.py` crea en `jurisdictions` la FK `parent_code → jurisdictions.code` antes de que exista una restricción/índice único sobre `code` (el índice único se crea después con `op.create_index(..., unique=True)`). PostgreSQL exige la unicidad al crear la FK.
+Se intentó además la prueba con la extensión oficial **MetaMask 13.61.1** (paquete `metamask-chrome-13.61.1.zip`) en navegador Chromium automatizado:
 
-Para poder ejecutar el E2E sin modificar `backend/` (fuera del alcance del Carril 1), se usó una copia temporal de `migrations/` fuera del repositorio con `sa.UniqueConstraint('code')` antes de la FK, montada solo en el contenedor de migración. **El repositorio no se modificó.**
+- La extensión se carga, completa el onboarding importando la frase semilla de prueba de Hardhat (cuenta `0xf39Fd…92266`) y se desbloquea con contraseña.
+- En la página de la app inyecta `window.ethereum` con `isMetaMask=true`; al llamar `eth_requestAccounts` abre `notification.html` y el flujo de desbloqueo de la extensión.
+- **Limitación:** bajo Playwright/Edge automatizado el popup de aprobación de conexión no llegó a renderizar (quedó en *Cargando…*) y la solicitud terminó en `4001 User rejected`; Chrome for Testing descargado tampoco pudo lanzarse por un archivo corrupto en la extracción. Por tanto la **aprobación manual de conexión/firma/transacción con la extensión real en un navegador normal sigue siendo una verificación manual recomendada**; no se afirma como automatizada.
 
-Corrección recomendada para el Carril 2 (en `0001_initial_initial_schema.py`): agregar `sa.UniqueConstraint('code')` en `create_table('jurisdictions', ...)` antes de la FK a `parent_code` (o crear el índice único antes de la FK) y validar `docker compose up` desde volumen vacío.
+## Observaciones menores
 
-## Observaciones menores (no bloqueantes)
-
-- En Administración, con la elección semilla aún sin registrar en cadena, la UI muestra el aviso *Lectura on-chain incompleta: La elección no existe en la cadena* hasta pulsar **Registrar en cadena**. Es esperable para el estado `Preparacion` previo al registro, pero el texto puede resultar alarmante; conviene suavizarlo en una siguiente iteración.
-- El orden de las operaciones administrativas lo valida el backend/contrato (p. ej. `409 ELECTION_NOT_REGISTERED`), no la UI; la UI muestra el error del backend.
-- `public/config.json` del repo permanece en `temporary-demo` para navegación sin infraestructura; para operar contra el stack real se copia `public/config.example.json` (o se ajusta el `config.json` servido).
+- En Administración, con la elección semilla aún sin registrar en cadena, la UI muestra el aviso *Lectura on-chain incompleta: La elección no existe en la cadena* hasta pulsar **Registrar en cadena**. Es esperable, pero el texto puede suavizarse.
+- `public/config.json` del repo sigue en `temporary-demo` para navegación sin infraestructura; el contenedor Docker genera su propio `config.json` en runtime con `apiUrl: /api/v1`.

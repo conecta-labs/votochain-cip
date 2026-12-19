@@ -320,6 +320,17 @@ export interface CreateOptionInput {
   description: string | null;
 }
 
+export interface Jurisdiction {
+  id: string;
+  code: string;
+  name: string;
+  level: JurisdictionLevel;
+  parentCode: string | null;
+  chainJurisdictionId: string;
+}
+
+export type JurisdictionLevel = 'NACIONAL' | 'DEPARTAMENTAL' | 'CAPITULO';
+
 export interface CreateUserInput {
   email: string;
   fullName: string;
@@ -329,6 +340,34 @@ export interface CreateUserInput {
   cipCode: string | null;
   region: string | null;
   chapter: string | null;
+}
+
+/** `PATCH /admin/users/{id}`: solo se envían los campos definidos. */
+export interface UpdateUserInput {
+  fullName?: string;
+  status?: 'ACTIVO' | 'INACTIVO';
+  password?: string;
+  departmentCode?: string;
+  chapterCode?: string;
+}
+
+export interface RevokedWallet {
+  message: string;
+  address: string;
+  revokedAt: string;
+}
+
+/** Registro saneado de la bitácora administrativa (`GET /audit/log`). */
+export interface AuditLogEntry {
+  id: string;
+  actorUserId: string | null;
+  actorRole: string | null;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  electionId: string | null;
+  details: Record<string, unknown>;
+  createdAt: string;
 }
 
 export function normalizeRole(raw: unknown): Role {

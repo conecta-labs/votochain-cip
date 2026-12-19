@@ -1,12 +1,15 @@
 import {
   AuditEvent,
   AuditEventType,
+  AuditLogEntry,
   Ballot,
   BallotKind,
   BallotOption,
   ChainOperation,
   CredentialStatus,
   Election,
+  Jurisdiction,
+  JurisdictionLevel,
   OperationCallDescriptor,
   OperationStatus,
   OperationType,
@@ -415,4 +418,42 @@ export function parseRollEntry(raw: unknown): RollEntry {
 
 export function parseRollEntries(raw: unknown): RollEntry[] {
   return itemsOf(raw, 'padrón').map(parseRollEntry);
+}
+
+/** `JurisdictionOut[]` (`GET /jurisdictions` / `GET /admin/jurisdictions`). */
+export function parseJurisdictions(raw: unknown): Jurisdiction[] {
+  return itemsOf(raw, 'jurisdicciones').map((item) => {
+    const source = dict(item, 'jurisdicción');
+    const code = text(source, 'code');
+    if (!code) throw new Error('La jurisdicción recibida no tiene código.');
+    const rawLevel = text(source, 'level').toUpperCase();
+    const level: JurisdictionLevel =
+      rawLevel === 'DEPARTAMENTAL' || rawLevel === 'CAPITULO' ? rawLevel : 'NACIONAL';
+    return {
+      id: text(source, 'id'),
+      code,
+      name: text(source, 'name', 'nombre') || code,
+      level,
+      parentCode: nullableText(source, 'parent_code', 'parentCode'),
+      chainJurisdictionId: text(source, 'chain_jurisdiction_id', 'chainJurisdictionId'),
+    };
+  });
+}
+
+/** `AuditLogPage` (`GET /audit/log`): bitácora administrativa saneada. */
+export function parseAuditLogEntries(raw: unknown): AuditLogEntry[] {
+  return itemsOf(raw, 'bitácora').map((item) => {
+    const source = dict(item, 'registro de bitácora');
+    return {
+      id: text(source, 'id') || crypto.randomUUID(),
+      actorUserId: nullableText(source, 'actor_user_id', 'actorUserId'),
+      actorRole: nullableText(source, 'actor_role', 'actorRole'),
+      action: text(source, 'action') || 'ACCIÓN',
+      entityType: text(source, 'entity_type', 'entityType') || 'entidad',
+      entityId: nullableText(source, 'entity_id', 'entityId'),
+      electionId: nullableText(source, 'election_id', 'electionId'),
+      details: isDict(source['details']) ? source['details'] : {},
+      createdAt: text(source, 'created_at', 'createdAt') || '',
+    };
+  });
 }

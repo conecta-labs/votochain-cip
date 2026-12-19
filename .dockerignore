@@ -1,0 +1,22 @@
+# Contexto de build de la imagen frontend (contexto = raiz del monorepo).
+# Excluye dependencias/artefactos locales para no enviar cientos de MB a Docker.
+.git
+.gitignore
+**/node_modules
+**/dist
+**/.angular
+**/__pycache__
+**/.pytest_cache
+**/.venv
+**/venv
+contracts/artifacts
+contracts/cache
+contracts/exports/deployments
+backend/.env
+deploy/.env
+deploy/.npmrc
+*.log
+*.db
+*.sqlite
+*.sqlite3
+frontend/docs/qa

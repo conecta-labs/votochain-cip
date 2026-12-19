@@ -3,6 +3,7 @@ import { ApiClientService } from '../http/api-client.service';
 import { parseUser } from '../auth/auth.models';
 import {
   AuditEvent,
+  AuditLogEntry,
   Ballot,
   BallotOption,
   ChainOperation,
@@ -11,9 +12,12 @@ import {
   CreateOptionInput,
   CreateUserInput,
   Election,
+  Jurisdiction,
   OperationCreateInput,
+  RevokedWallet,
   RollEntry,
   SyncTransaction,
+  UpdateUserInput,
   User,
   VoterContext,
   WalletChallenge,
@@ -21,11 +25,13 @@ import {
 } from '../models/electoral.models';
 import {
   parseAuditEvents,
+  parseAuditLogEntries,
   parseBallot,
   parseChainOperation,
   parseChainOperations,
   parseElection,
   parseElectionList,
+  parseJurisdictions,
   parseOption,
   parseRollEntries,
   parseRollEntry,
@@ -100,6 +106,42 @@ export class HttpElectoralApi extends ElectoralApi {
       };
     }
     return parseUser(await this.api.post<unknown>('/admin/users', body));
+  }
+
+  async updateUser(userId: string, input: UpdateUserInput): Promise<User> {
+    const body: Record<string, unknown> = {};
+    if (input.fullName !== undefined) body['full_name'] = input.fullName.trim();
+    if (input.status !== undefined) body['status'] = input.status;
+    if (input.password !== undefined) body['password'] = input.password;
+    if (input.departmentCode !== undefined) body['department_code'] = input.departmentCode.trim();
+    if (input.chapterCode !== undefined) body['chapter_code'] = input.chapterCode.trim();
+    return parseUser(
+      await this.api.patch<unknown>(`/admin/users/${encodeURIComponent(userId)}`, body),
+    );
+  }
+
+  async revokeUserWallet(userId: string, reason?: string): Promise<RevokedWallet> {
+    const raw = await this.api.delete<Record<string, unknown>>(
+      `/admin/users/${encodeURIComponent(userId)}/wallet`,
+      { params: { reason: reason?.trim() || undefined } },
+    );
+    return {
+      message: typeof raw?.['message'] === 'string' ? raw['message'] : 'Billetera revocada.',
+      address: typeof raw?.['address'] === 'string' ? raw['address'] : '',
+      revokedAt: typeof raw?.['revoked_at'] === 'string' ? raw['revoked_at'] : '',
+    };
+  }
+
+  async listJurisdictions(): Promise<Jurisdiction[]> {
+    return parseJurisdictions(await this.api.get<unknown>('/jurisdictions'));
+  }
+
+  async listAuditLog(electionId?: string | null, limit = 50): Promise<AuditLogEntry[]> {
+    return parseAuditLogEntries(
+      await this.api.get<unknown>('/audit/log', {
+        params: { election_id: electionId ?? undefined, limit },
+      }),
+    );
   }
 
   async createElection(input: CreateElectionInput): Promise<Election> {

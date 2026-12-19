@@ -40,8 +40,12 @@ export class ApiClientService {
     return this.send<T>('PUT', path, body, options);
   }
 
+  delete<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+    return this.send<T>('DELETE', path, undefined, options);
+  }
+
   private async send<T>(
-    method: 'GET' | 'POST' | 'PATCH' | 'PUT',
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
     path: string,
     body: unknown,
     options: ApiRequestOptions,

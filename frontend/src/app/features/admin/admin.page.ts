@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
   FormBuilder,
@@ -49,8 +50,10 @@ import {
   Election,
   ElectionChainSnapshot,
   ElectionState,
+  Jurisdiction,
   Role,
   RollEntry,
+  UpdateUserInput,
   User,
   VoterChainStatus,
   ballotKindMeta,
@@ -73,7 +76,12 @@ import {
 } from '../../shared/utils/format';
 
 type AdminTab = 'elecciones' | 'cedulas' | 'padron' | 'usuarios';
-type FormKind = 'election' | 'ballot' | 'option' | 'user';
+type FormKind = 'election' | 'ballot' | 'option' | 'user' | 'edit-user';
+
+interface SelectOption {
+  label: string;
+  value: string;
+}
 
 interface ElectionRow {
   id: string;
@@ -203,10 +211,15 @@ export class AdminPage implements OnInit {
     { value: 'ADMIN_ELECTORAL', label: 'Administrador electoral' },
     { value: 'PERSONERO_AUDITOR', label: 'Personero / Auditor' },
   ];
+  readonly statusOptions: UiRadioOption[] = [
+    { value: 'ACTIVO', label: 'Activo' },
+    { value: 'INACTIVO', label: 'Inactivo' },
+  ];
 
   // Datos
   readonly elections = signal<Election[]>([]);
   readonly users = signal<User[]>([]);
+  readonly jurisdictions = signal<Jurisdiction[]>([]);
   readonly snapshots = signal<Record<string, ElectionChainSnapshot | null>>({});
   readonly registryStatuses = signal<Record<string, VoterChainStatus | null>>({});
   readonly rollEntries = signal<RollEntry[]>([]);
@@ -379,12 +392,24 @@ export class AdminPage implements OnInit {
     { key: 'actions', header: 'Acciones', align: 'right', minWidth: '280px', skipExport: true },
   ];
   readonly userColumns: UiTableColumn<User>[] = [
-    { key: 'fullName', header: 'Nombre', sortable: true, minWidth: '190px' },
-    { key: 'email', header: 'Correo', minWidth: '200px' },
-    { key: 'role', header: 'Rol', width: '150px' },
-    { key: 'cipCode', header: 'CIP / Región', minWidth: '160px' },
-    { key: 'walletAddress', header: 'Billetera', minWidth: '180px' },
+    { key: 'fullName', header: 'Nombre', sortable: true, minWidth: '170px' },
+    { key: 'email', header: 'Correo', minWidth: '190px' },
+    { key: 'role', header: 'Rol', width: '140px' },
+    { key: 'cipCode', header: 'CIP / Región', minWidth: '150px' },
+    { key: 'walletAddress', header: 'Billetera', minWidth: '170px' },
+    { key: 'actions', header: 'Acciones', align: 'right', minWidth: '210px', skipExport: true },
   ];
+
+  readonly departmentOptions = computed<SelectOption[]>(() =>
+    this.jurisdictions()
+      .filter((item) => item.level === 'DEPARTAMENTAL')
+      .map((item) => ({ label: `${item.name} (${item.code})`, value: item.code })),
+  );
+  readonly chapterOptions = computed<SelectOption[]>(() =>
+    this.jurisdictions()
+      .filter((item) => item.level === 'CAPITULO')
+      .map((item) => ({ label: `${item.name} (${item.code})`, value: item.code })),
+  );
 
   // Diálogo de acción de cadena
   readonly actionModalOpen = signal(false);
@@ -438,6 +463,29 @@ export class AdminPage implements OnInit {
     region: ['', [Validators.maxLength(80)]],
     chapter: ['', [Validators.maxLength(80)]],
   });
+  readonly editingUser = signal<User | null>(null);
+  readonly editUserForm = this.fb.nonNullable.group({
+    fullName: ['', [Validators.required, Validators.minLength(5), Validators.maxLength(120)]],
+    status: ['ACTIVO' as 'ACTIVO' | 'INACTIVO', [Validators.required]],
+    password: ['', [Validators.maxLength(128)]],
+    region: ['', [Validators.maxLength(80)]],
+    chapter: ['', [Validators.maxLength(80)]],
+  });
+  private readonly ballotKind = toSignal(this.ballotForm.controls.kind.valueChanges, {
+    initialValue: this.ballotForm.controls.kind.value,
+  });
+  readonly ballotNeedsJurisdiction = computed(() => this.ballotKind() !== 'CONSEJO_NACIONAL');
+  readonly ballotJurisdictionOptions = computed<SelectOption[]>(() => {
+    const kind = this.ballotKind();
+    if (kind === 'CONSEJO_DEPARTAMENTAL') return this.departmentOptions();
+    if (kind === 'CAPITULO') return this.chapterOptions();
+    return [];
+  });
+
+  // Diálogo de revocación de billetera
+  readonly revokeTarget = signal<User | null>(null);
+  readonly revokeBusy = signal(false);
+  readonly revokeError = signal<string | null>(null);
 
   readonly activeForm = computed<FormGroup>(() => {
     switch (this.formKind()) {
@@ -447,6 +495,8 @@ export class AdminPage implements OnInit {
         return this.optionForm;
       case 'user':
         return this.userForm;
+      case 'edit-user':
+        return this.editUserForm;
       default:
         return this.electionForm;
     }
@@ -461,6 +511,8 @@ export class AdminPage implements OnInit {
         return 'Nueva lista u opción';
       case 'user':
         return 'Nuevo usuario de prueba';
+      case 'edit-user':
+        return 'Editar usuario';
       default:
         return '';
     }
@@ -475,6 +527,8 @@ export class AdminPage implements OnInit {
         return this.selectedBallot()?.title ?? '';
       case 'user':
         return 'La contraseña se envía a FastAPI para hash; no se guarda en el frontend.';
+      case 'edit-user':
+        return this.editingUser()?.email ?? '';
       default:
         return '';
     }
@@ -494,7 +548,11 @@ export class AdminPage implements OnInit {
     this.error.set(null);
     this.chainWarning.set(null);
     try {
-      const [elections, users] = await Promise.all([this.api.listElections(), this.api.listUsers()]);
+      const [elections, users, jurisdictions] = await Promise.all([
+        this.api.listElections(),
+        this.api.listUsers(),
+        this.api.listJurisdictions(),
+      ]);
       const snapshots: Record<string, ElectionChainSnapshot | null> = {};
       let chainError: string | null = null;
       await Promise.all(
@@ -509,6 +567,7 @@ export class AdminPage implements OnInit {
       );
       this.elections.set(elections);
       this.users.set(users);
+      this.jurisdictions.set(jurisdictions);
       this.snapshots.set(snapshots);
       this.chainWarning.set(chainError ? `No se pudo leer el estado on-chain: ${chainError}` : null);
 
@@ -533,6 +592,7 @@ export class AdminPage implements OnInit {
       if (!preserve) {
         this.elections.set([]);
         this.users.set([]);
+        this.jurisdictions.set([]);
       }
     } finally {
       this.loading.set(false);
@@ -904,8 +964,94 @@ export class AdminPage implements OnInit {
   closeForm(): void {
     if (this.formSubmitting()) return;
     this.formKind.set(null);
+    this.editingUser.set(null);
     this.formError.set(null);
     this.userForm.controls.password.reset('');
+    this.editUserForm.controls.password.reset('');
+  }
+
+  openEditUser(user: User): void {
+    if (this.runtime.isTemporaryDemo()) {
+      this.toast.warning(
+        'Modo demostración temporal',
+        'Editar usuarios requiere el backend FastAPI real (dataSource: "api").',
+      );
+      return;
+    }
+    this.editingUser.set(user);
+    this.formError.set(null);
+    this.formSubmitted.set(false);
+    this.editUserForm.reset({
+      fullName: user.fullName,
+      status: user.active ? 'ACTIVO' : 'INACTIVO',
+      password: '',
+      region: user.region ?? '',
+      chapter: user.chapter ?? '',
+    });
+    this.formKind.set('edit-user');
+  }
+
+  requestRevokeWallet(user: User): void {
+    if (this.runtime.isTemporaryDemo()) {
+      this.toast.warning(
+        'Modo demostración temporal',
+        'Revocar una billetera requiere el backend FastAPI real (dataSource: "api").',
+      );
+      return;
+    }
+    if (!user.walletAddress) return;
+    this.revokeError.set(null);
+    this.revokeTarget.set(user);
+  }
+
+  closeRevokeWallet(): void {
+    if (this.revokeBusy()) return;
+    this.revokeTarget.set(null);
+    this.revokeError.set(null);
+  }
+
+  async confirmRevokeWallet(): Promise<void> {
+    const user = this.revokeTarget();
+    if (!user || this.revokeBusy()) return;
+    this.revokeBusy.set(true);
+    this.revokeError.set(null);
+    try {
+      const result = await this.api.revokeUserWallet(user.id, 'Revocacion solicitada desde administracion');
+      this.revokeTarget.set(null);
+      this.toast.success('Billetera revocada', result.message || `${user.fullName} ya no tiene billetera activa.`);
+      await this.loadAll(true);
+    } catch (cause) {
+      this.revokeError.set(
+        toAppError(cause, 'WALLET_REVOKE_FAILED', 'No se pudo revocar la billetera vinculada.').message,
+      );
+    } finally {
+      this.revokeBusy.set(false);
+    }
+  }
+
+  onBallotJurisdictionChange(value: unknown): void {
+    this.ballotForm.controls.jurisdictionCode.setValue(typeof value === 'string' ? value : '');
+    this.ballotForm.controls.jurisdictionCode.markAsTouched();
+  }
+
+  onUserRegionChange(value: unknown): void {
+    this.userForm.controls.region.setValue(typeof value === 'string' ? value : '');
+    this.userForm.controls.region.markAsTouched();
+  }
+
+  onUserChapterChange(value: unknown): void {
+    this.userForm.controls.chapter.setValue(typeof value === 'string' ? value : '');
+    this.userForm.controls.chapter.markAsTouched();
+  }
+
+  onEditUserRegionChange(value: unknown): void {
+    this.editUserForm.controls.region.setValue(typeof value === 'string' ? value : '');
+    this.editUserForm.controls.region.markAsTouched();
+  }
+
+  onEditUserChapterChange(value: unknown): void {
+    this.editUserForm.controls.chapter.setValue(typeof value === 'string' ? value : '');
+    this.editUserForm.controls.chapter.markAsTouched();
   }
 
   formErrorFor(form: AbstractControl, name: string): string {
@@ -943,6 +1089,9 @@ export class AdminPage implements OnInit {
         break;
       case 'user':
         await this.submitUser();
+        break;
+      case 'edit-user':
+        await this.submitEditUser();
         break;
     }
   }
@@ -1033,6 +1182,50 @@ export class AdminPage implements OnInit {
       this.tab.set('cedulas');
     } catch (cause) {
       this.formError.set(toAppError(cause, 'CREATE_OPTION_FAILED', 'No se pudo crear la lista.').message);
+    } finally {
+      this.formSubmitting.set(false);
+    }
+  }
+
+  private async submitEditUser(): Promise<void> {
+    this.editUserForm.markAllAsTouched();
+    if (this.editUserForm.invalid) return;
+    const user = this.editingUser();
+    if (!user) return;
+    const raw = this.editUserForm.getRawValue();
+    const password = raw.password.trim();
+    if (password && password.length < 8) {
+      this.formError.set('La nueva contraseña debe tener al menos 8 caracteres.');
+      return;
+    }
+    const input: UpdateUserInput = {
+      fullName: raw.fullName.trim(),
+      status: raw.status === 'INACTIVO' ? 'INACTIVO' : 'ACTIVO',
+    };
+    if (password) input.password = password;
+    if (user.role === 'VOTANTE') {
+      const departmentCode = raw.region.trim();
+      const chapterCode = raw.chapter.trim();
+      if (!departmentCode || !chapterCode) {
+        this.formError.set('Selecciona el departamento y el capítulo del colegiado.');
+        return;
+      }
+      input.departmentCode = departmentCode;
+      input.chapterCode = chapterCode;
+    }
+    this.formSubmitting.set(true);
+    this.formError.set(null);
+    try {
+      const updated = await this.api.updateUser(user.id, input);
+      this.formKind.set(null);
+      this.editingUser.set(null);
+      this.toast.success(
+        'Usuario actualizado',
+        `${updated.fullName} · ${updated.active ? 'cuenta activa' : 'cuenta inactiva'}.`,
+      );
+      await this.loadAll(true);
+    } catch (cause) {
+      this.formError.set(toAppError(cause, 'UPDATE_USER_FAILED', 'No se pudo actualizar el usuario.').message);
     } finally {
       this.formSubmitting.set(false);
     }

@@ -96,7 +96,7 @@ Metadatos y padrón:
 ## 4. Pendientes/observaciones menores (no bloqueantes)
 
 - `public/config.json` queda en `temporary-demo` para que el repo sea navegable sin infraestructura; para el flujo real usar `public/config.example.json` (`api`). Retirar `src/app/core/temporary/`, el acceso rápido demo y el banner cuando el entorno integrado sea el único modo.
-- La UI no muestra un selector de jurisdicciones del backend (`/admin/jurisdictions`); los formularios usan códigos de departamento/capítulo (`LIMA`, `LIMA_CENTRO`, …). Si se desea, se puede añadir un `ui-searchable-select` alimentado por `GET /jurisdictions` en una siguiente iteración.
-- El backend expone `PATCH /admin/users/{id}` para editar datos/estado; la UI actual cubre alta y listado de usuarios (más padrón/credenciales por elección), no edición/desactivación de usuarios.
-- `GET /api/v1/audit/log` (bitácora administrativa) no se muestra aún; la pantalla de auditoría cubre eventos on-chain y operaciones de cadena.
+- La UI ya consume `GET /jurisdictions` con `ui-searchable-select` para jurisdicción de cédula (departamento/capítulo según tipo) y departamento/capítulo de colegiados. No se muestra aún `POST /admin/jurisdictions` (alta de jurisdicciones desde UI); las jurisdicciones provienen del seed/backend.
+- La pestaña **Usuarios** cubre alta, edición (`PATCH /admin/users/{id}`: nombre, estado ACTIVO/INACTIVO, contraseña opcional, jurisdicción si no está en padrón) y revocación de billetera (`DELETE /admin/users/{id}/wallet`) con manejo de `409` (elección abierta o vínculo on-chain). El rol y el correo no se editan en el MVP.
+- La auditoría muestra la bitácora administrativa global (`GET /audit/log?limit=100`) con paginación local; no hay filtros por acción/entidad ni exportación en la UI (sí en la API).
 - Si el contrato cambia de ABI, actualizar la copia `frontend/src/app/core/chain/abi/*.json` desde `contracts/exports/abi/` y correr `npm test`/`npm run build`.

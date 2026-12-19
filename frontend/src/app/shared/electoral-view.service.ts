@@ -4,6 +4,7 @@ import { ChainGateway } from '../core/chain/chain-gateway';
 import { AppError, toAppError } from '../core/errors/app-error';
 import {
   AuditEvent,
+  AuditLogEntry,
   Ballot,
   BallotResult,
   BallotVoterStatus,
@@ -38,6 +39,7 @@ export interface AuditViewData {
   results: BallotResult[];
   events: AuditEvent[];
   transactions: SyncTransaction[];
+  auditLog: AuditLogEntry[];
 }
 
 /** Fachada de lectura: compone metadatos de FastAPI con el estado real de la cadena. */
@@ -117,13 +119,15 @@ export class ElectoralViewService {
       }
       const election =
         elections.find((item) => item.id === preferredElectionId) ?? elections[0];
-      const [snapshot, results, events, transactions] = await Promise.all([
+      const [snapshot, results, events, transactions, auditLog] = await Promise.all([
         this.chain.getElectionSnapshot(election.id),
         Promise.all(election.ballots.map((ballot) => this.chain.getBallotResult(election.id, ballot))),
         this.api.listAuditEvents(election.id),
         this.api.listSyncTransactions(election.id),
+        // Bitácora administrativa global (incluye eventos de usuario/billetera sin elección asociada).
+        this.api.listAuditLog(null, 100),
       ]);
-      return { elections, election, snapshot, results, events, transactions };
+      return { elections, election, snapshot, results, events, transactions, auditLog };
     } catch (cause) {
       throw toAppError(cause, 'AUDIT_DATA_UNAVAILABLE', 'No se pudieron cargar los resultados y la auditoría.');
     }

@@ -1,5 +1,6 @@
 import {
   AuditEvent,
+  AuditLogEntry,
   Ballot,
   BallotOption,
   ChainOperation,
@@ -8,9 +9,12 @@ import {
   CreateOptionInput,
   CreateUserInput,
   Election,
+  Jurisdiction,
   OperationCreateInput,
+  RevokedWallet,
   RollEntry,
   SyncTransaction,
+  UpdateUserInput,
   User,
   VoterContext,
   WalletChallenge,
@@ -32,12 +36,17 @@ export abstract class ElectoralApi {
 
   abstract listUsers(): Promise<User[]>;
   abstract createUser(input: CreateUserInput): Promise<User>;
+  abstract updateUser(userId: string, input: UpdateUserInput): Promise<User>;
+  abstract revokeUserWallet(userId: string, reason?: string): Promise<RevokedWallet>;
+
+  abstract listJurisdictions(): Promise<Jurisdiction[]>;
 
   abstract createElection(input: CreateElectionInput): Promise<Election>;
   abstract createBallot(electionId: string, input: CreateBallotInput): Promise<Ballot>;
   abstract createOption(electionId: string, ballotId: string, input: CreateOptionInput): Promise<BallotOption>;
 
   abstract listAuditEvents(electionId: string): Promise<AuditEvent[]>;
+  abstract listAuditLog(electionId?: string | null, limit?: number): Promise<AuditLogEntry[]>;
   abstract listSyncTransactions(electionId: string): Promise<SyncTransaction[]>;
 
   // Padrón y operaciones on-chain (flujo real FastAPI, OpenAPI v1).
