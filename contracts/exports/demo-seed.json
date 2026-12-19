@@ -1,0 +1,584 @@
+{
+  "abiVersion": "1.0.0",
+  "network": "localhost",
+  "chainId": 31337,
+  "generatedAt": "2026-12-19T13:09:54.289Z",
+  "contracts": {
+    "VotoChainCredential": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+    "VotoChainElection": "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512"
+  },
+  "roleHolders": {
+    "defaultAdmin": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+    "adminElectoral": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+    "credentialIssuer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+    "credentialMinter": "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512"
+  },
+  "rules": {
+    "idMapping": "bytes32 = keccak256(utf8(uuid_publico))",
+    "blankVoteId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "scopes": {
+      "Nacional": 0,
+      "Departamental": 1,
+      "Capitulo": 2
+    },
+    "states": {
+      "Preparacion": 0,
+      "Abierta": 1,
+      "Cerrada": 2
+    }
+  },
+  "departments": [
+    {
+      "key": "lima",
+      "name": "Lima",
+      "uuid": "a0000000-0000-4000-8000-000000000001",
+      "id": "0x1fb5ab9d87f63bc28c55ee64ae267cea49b7b0d83b344099374905bf76417833"
+    },
+    {
+      "key": "arequipa",
+      "name": "Arequipa",
+      "uuid": "a0000000-0000-4000-8000-000000000002",
+      "id": "0x979f7eb2e95c94cef18acdaf1c77bed498e9865af553cbde2522a66821c12ede"
+    }
+  ],
+  "chapters": [
+    {
+      "key": "lima_centro",
+      "name": "Lima Centro",
+      "uuid": "c0000000-0000-4000-8000-000000000001",
+      "id": "0x9b37bbfaa9aa443a6380493c25fbf4cf55bc368c9b22d253c99a7b45beb49ec7",
+      "departmentKey": "lima",
+      "departmentId": "0x1fb5ab9d87f63bc28c55ee64ae267cea49b7b0d83b344099374905bf76417833"
+    },
+    {
+      "key": "lima_norte",
+      "name": "Lima Norte",
+      "uuid": "c0000000-0000-4000-8000-000000000002",
+      "id": "0x2254abc5677f1f99dbbd5d2c27b5057fc709ba03ce106263dcf204f3da5cebec",
+      "departmentKey": "lima",
+      "departmentId": "0x1fb5ab9d87f63bc28c55ee64ae267cea49b7b0d83b344099374905bf76417833"
+    },
+    {
+      "key": "arequipa_sur",
+      "name": "Arequipa Sur",
+      "uuid": "c0000000-0000-4000-8000-000000000003",
+      "id": "0xd1b39bd98a8bddd1b00e9ed8178a9331bb503e5a00aa593963e40cc082ac3452",
+      "departmentKey": "arequipa",
+      "departmentId": "0x979f7eb2e95c94cef18acdaf1c77bed498e9865af553cbde2522a66821c12ede"
+    }
+  ],
+  "election": {
+    "key": "elecciones_cip_2026_demo",
+    "uuid": "e1000000-0000-4000-8000-000000000001",
+    "id": "0x8583f4982775fe4f6e6f37da08b1d6d402381f6d160e42e16ba5419ea8dced6f",
+    "name": "Elecciones Generales CIP 2026 (Demo)",
+    "state": "Abierta",
+    "stateCode": 1,
+    "ballotCount": 3,
+    "voterCount": 6,
+    "totalVotesCast": 6
+  },
+  "ballots": [
+    {
+      "key": "nacional",
+      "uuid": "b0000000-0000-4000-8000-000000000001",
+      "id": "0x337013995cc588a18ad548fe2d20f6f00f0735b6bb7b5b6fedd1336d088e7b13",
+      "name": "Consejo Nacional",
+      "scope": "Nacional",
+      "scopeCode": 0,
+      "jurisdiction": null,
+      "jurisdictionId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "options": [
+        {
+          "key": "nacional_lista_1",
+          "uuid": "01000000-0000-4000-8000-000000000001",
+          "id": "0x04ada3d056cfa317f5bbe5afa04e86e2905dfaa2e90384d4233896aefa20baa2",
+          "name": "Lista 1 - Ingeniería Digital"
+        },
+        {
+          "key": "nacional_lista_2",
+          "uuid": "01000000-0000-4000-8000-000000000002",
+          "id": "0xbaec1c9ce953a37e0460736d32dc9b916ecead3ba77951f1e2b0c40ec0ff19da",
+          "name": "Lista 2 - Renovación Gremial"
+        },
+        {
+          "key": "nacional_lista_3",
+          "uuid": "01000000-0000-4000-8000-000000000003",
+          "id": "0x386d543e85417296d454442ad0e3de57314c496a86aede81f38e94f83ed29e8d",
+          "name": "Lista 3 - Unidad Colegiada"
+        }
+      ]
+    },
+    {
+      "key": "departamental_lima",
+      "uuid": "b0000000-0000-4000-8000-000000000002",
+      "id": "0x0e99bb33619fbc2329b4e64281d1b1f1bc020a1cc5f8457333c9682f26e2de58",
+      "name": "Consejo Departamental - Lima",
+      "scope": "Departamental",
+      "scopeCode": 1,
+      "jurisdiction": {
+        "type": "department",
+        "key": "lima",
+        "name": "Lima",
+        "uuid": "a0000000-0000-4000-8000-000000000001"
+      },
+      "jurisdictionId": "0x1fb5ab9d87f63bc28c55ee64ae267cea49b7b0d83b344099374905bf76417833",
+      "options": [
+        {
+          "key": "departamental_lista_1",
+          "uuid": "02000000-0000-4000-8000-000000000001",
+          "id": "0x448f39fadffcf4f61540b9c484f46e1971cd067e288b50b099e76e3612900de2",
+          "name": "Lista 1 - Lima Integra"
+        },
+        {
+          "key": "departamental_lista_2",
+          "uuid": "02000000-0000-4000-8000-000000000002",
+          "id": "0x1328165dc3b54446e317cd1160bd14bb5e8296ff5bccae3d83fe4178fa3d502c",
+          "name": "Lista 2 - Lima Progresa"
+        }
+      ]
+    },
+    {
+      "key": "capitulo_lima_centro",
+      "uuid": "b0000000-0000-4000-8000-000000000003",
+      "id": "0x029089961102f588a4b6e96f973b690ea129ff0c6c975afd426d78ab2d13b05e",
+      "name": "Capítulo - Lima Centro",
+      "scope": "Capitulo",
+      "scopeCode": 2,
+      "jurisdiction": {
+        "type": "chapter",
+        "key": "lima_centro",
+        "name": "Lima Centro",
+        "uuid": "c0000000-0000-4000-8000-000000000001"
+      },
+      "jurisdictionId": "0x9b37bbfaa9aa443a6380493c25fbf4cf55bc368c9b22d253c99a7b45beb49ec7",
+      "options": [
+        {
+          "key": "capitulo_lista_1",
+          "uuid": "03000000-0000-4000-8000-000000000001",
+          "id": "0x68c7cefb961be684489b95e73df61dcc180c9209de13a90cf64975a88f718183",
+          "name": "Lista 1 - Centro Unido"
+        },
+        {
+          "key": "capitulo_lista_2",
+          "uuid": "03000000-0000-4000-8000-000000000002",
+          "id": "0x95f5db1ce0e12b5a89bad65e815d46e1bc62e0fc5daf6fc4780bf011732a4a2a",
+          "name": "Lista 2 - Centro Técnico"
+        }
+      ]
+    }
+  ],
+  "voters": [
+    {
+      "key": "votante_1",
+      "uuid": "f0000000-0000-4000-8000-000000000001",
+      "id": "0x359b3bc32e99ebbc1490c715cb0533c03753a6589575a96db90afd30ea27cb89",
+      "label": "Votante 1 - Lima / Lima Centro (sin votos previos; ideal para demo en vivo)",
+      "accountIndex": 1,
+      "wallet": "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+      "departmentKey": "lima",
+      "departmentId": "0x1fb5ab9d87f63bc28c55ee64ae267cea49b7b0d83b344099374905bf76417833",
+      "chapterKey": "lima_centro",
+      "chapterId": "0x9b37bbfaa9aa443a6380493c25fbf4cf55bc368c9b22d253c99a7b45beb49ec7",
+      "enabled": true,
+      "credential": {
+        "issued": true,
+        "active": true,
+        "tokenId": "566241355952269903238793272409475368840153610419437390214992759859677542636",
+        "issuanceCount": 1
+      }
+    },
+    {
+      "key": "votante_2",
+      "uuid": "f0000000-0000-4000-8000-000000000002",
+      "id": "0xc5d386c5f38f021596add28839c85c1017e26791eb80f3542ab216438dc022c1",
+      "label": "Votante 2 - Lima / Lima Centro",
+      "accountIndex": 2,
+      "wallet": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+      "departmentKey": "lima",
+      "departmentId": "0x1fb5ab9d87f63bc28c55ee64ae267cea49b7b0d83b344099374905bf76417833",
+      "chapterKey": "lima_centro",
+      "chapterId": "0x9b37bbfaa9aa443a6380493c25fbf4cf55bc368c9b22d253c99a7b45beb49ec7",
+      "enabled": true,
+      "credential": {
+        "issued": true,
+        "active": true,
+        "tokenId": "18312980274576597915176996071701205697701228611277785805600640487492806476668",
+        "issuanceCount": 1
+      }
+    },
+    {
+      "key": "votante_3",
+      "uuid": "f0000000-0000-4000-8000-000000000003",
+      "id": "0xfcc6327333ce731a3168830be1aea1471d7ee819c2228b2ea7724c5e9b3cd631",
+      "label": "Votante 3 - Lima / Lima Norte",
+      "accountIndex": 3,
+      "wallet": "0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+      "departmentKey": "lima",
+      "departmentId": "0x1fb5ab9d87f63bc28c55ee64ae267cea49b7b0d83b344099374905bf76417833",
+      "chapterKey": "lima_norte",
+      "chapterId": "0x2254abc5677f1f99dbbd5d2c27b5057fc709ba03ce106263dcf204f3da5cebec",
+      "enabled": true,
+      "credential": {
+        "issued": true,
+        "active": true,
+        "tokenId": "19059251451387364754995410226404280525122988014340822749631378219610842386861",
+        "issuanceCount": 1
+      }
+    },
+    {
+      "key": "votante_4",
+      "uuid": "f0000000-0000-4000-8000-000000000004",
+      "id": "0xb338590bf1a0464c8a40de6190e2a90a4ca13f8d9885c0fb6b34858d925a41dd",
+      "label": "Votante 4 - Arequipa / Arequipa Sur",
+      "accountIndex": 4,
+      "wallet": "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+      "departmentKey": "arequipa",
+      "departmentId": "0x979f7eb2e95c94cef18acdaf1c77bed498e9865af553cbde2522a66821c12ede",
+      "chapterKey": "arequipa_sur",
+      "chapterId": "0xd1b39bd98a8bddd1b00e9ed8178a9331bb503e5a00aa593963e40cc082ac3452",
+      "enabled": true,
+      "credential": {
+        "issued": true,
+        "active": true,
+        "tokenId": "83150364072375126996212316187764862791283108321346229336190352282377819002474",
+        "issuanceCount": 1
+      }
+    },
+    {
+      "key": "votante_5",
+      "uuid": "f0000000-0000-4000-8000-000000000005",
+      "id": "0x92f54c7a98d9b4c8207454852a0f486b3c0fc1df49584032886f9aa095cc852e",
+      "label": "Votante 5 - Lima / Lima Centro (credencial emitida y luego deshabilitado)",
+      "accountIndex": 5,
+      "wallet": "0x9965507D1a55bcC2695C58ba16FB37d819B0A4dc",
+      "departmentKey": "lima",
+      "departmentId": "0x1fb5ab9d87f63bc28c55ee64ae267cea49b7b0d83b344099374905bf76417833",
+      "chapterKey": "lima_centro",
+      "chapterId": "0x9b37bbfaa9aa443a6380493c25fbf4cf55bc368c9b22d253c99a7b45beb49ec7",
+      "enabled": false,
+      "credential": {
+        "issued": true,
+        "active": true,
+        "tokenId": "57455131395068590785388486121499566214775288616880939021996429116641138086704",
+        "issuanceCount": 1
+      }
+    },
+    {
+      "key": "votante_6",
+      "uuid": "f0000000-0000-4000-8000-000000000006",
+      "id": "0x98c78ebb9e822a0dc1e40f35913ecab8c4d4ae581e062112c3deecd8a6acab24",
+      "label": "Votante 6 - Arequipa / Arequipa Sur (habilitado sin credencial)",
+      "accountIndex": 6,
+      "wallet": "0x976EA74026E726554dB657fA54763abd0C3a0aa9",
+      "departmentKey": "arequipa",
+      "departmentId": "0x979f7eb2e95c94cef18acdaf1c77bed498e9865af553cbde2522a66821c12ede",
+      "chapterKey": "arequipa_sur",
+      "chapterId": "0xd1b39bd98a8bddd1b00e9ed8178a9331bb503e5a00aa593963e40cc082ac3452",
+      "enabled": true,
+      "credential": {
+        "issued": false,
+        "active": false,
+        "tokenId": "0",
+        "issuanceCount": 0
+      }
+    }
+  ],
+  "votesSkipped": false,
+  "precastVotes": [
+    {
+      "voterKey": "votante_2",
+      "voterId": "0xc5d386c5f38f021596add28839c85c1017e26791eb80f3542ab216438dc022c1",
+      "wallet": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+      "ballotKey": "nacional",
+      "ballotId": "0x337013995cc588a18ad548fe2d20f6f00f0735b6bb7b5b6fedd1336d088e7b13",
+      "optionKey": "nacional_lista_1",
+      "optionId": "0x04ada3d056cfa317f5bbe5afa04e86e2905dfaa2e90384d4233896aefa20baa2",
+      "blank": false,
+      "txHash": "0xe312a22e8d4107e0132c2925cefd6f7f1eb9f5d29c102ec65cdb3853c1194f9d",
+      "blockNumber": 30
+    },
+    {
+      "voterKey": "votante_2",
+      "voterId": "0xc5d386c5f38f021596add28839c85c1017e26791eb80f3542ab216438dc022c1",
+      "wallet": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+      "ballotKey": "departamental_lima",
+      "ballotId": "0x0e99bb33619fbc2329b4e64281d1b1f1bc020a1cc5f8457333c9682f26e2de58",
+      "optionKey": "departamental_lista_1",
+      "optionId": "0x448f39fadffcf4f61540b9c484f46e1971cd067e288b50b099e76e3612900de2",
+      "blank": false,
+      "txHash": "0xd246589370fb5665cecd241f043e2c5349f76821d39e89b6b7b85a0f44bb14eb",
+      "blockNumber": 31
+    },
+    {
+      "voterKey": "votante_2",
+      "voterId": "0xc5d386c5f38f021596add28839c85c1017e26791eb80f3542ab216438dc022c1",
+      "wallet": "0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC",
+      "ballotKey": "capitulo_lima_centro",
+      "ballotId": "0x029089961102f588a4b6e96f973b690ea129ff0c6c975afd426d78ab2d13b05e",
+      "optionKey": "capitulo_lista_2",
+      "optionId": "0x95f5db1ce0e12b5a89bad65e815d46e1bc62e0fc5daf6fc4780bf011732a4a2a",
+      "blank": false,
+      "txHash": "0x238f3ac06710ddfd5a89f2286969e95e6562c22e5d56d55f221e4d8b92724bfb",
+      "blockNumber": 32
+    },
+    {
+      "voterKey": "votante_3",
+      "voterId": "0xfcc6327333ce731a3168830be1aea1471d7ee819c2228b2ea7724c5e9b3cd631",
+      "wallet": "0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+      "ballotKey": "nacional",
+      "ballotId": "0x337013995cc588a18ad548fe2d20f6f00f0735b6bb7b5b6fedd1336d088e7b13",
+      "optionKey": "nacional_lista_2",
+      "optionId": "0xbaec1c9ce953a37e0460736d32dc9b916ecead3ba77951f1e2b0c40ec0ff19da",
+      "blank": false,
+      "txHash": "0x45c83d21705289f473bef46dd3581ee4ee5a5ffbd63a129af29d29caa92d753c",
+      "blockNumber": 33
+    },
+    {
+      "voterKey": "votante_3",
+      "voterId": "0xfcc6327333ce731a3168830be1aea1471d7ee819c2228b2ea7724c5e9b3cd631",
+      "wallet": "0x90F79bf6EB2c4f870365E785982E1f101E93b906",
+      "ballotKey": "departamental_lima",
+      "ballotId": "0x0e99bb33619fbc2329b4e64281d1b1f1bc020a1cc5f8457333c9682f26e2de58",
+      "optionKey": null,
+      "optionId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "blank": true,
+      "txHash": "0x7af3f801af3ec6699607da7c55abd6ccb3fb5bbe484da4b44f71d9eb44426236",
+      "blockNumber": 34
+    },
+    {
+      "voterKey": "votante_4",
+      "voterId": "0xb338590bf1a0464c8a40de6190e2a90a4ca13f8d9885c0fb6b34858d925a41dd",
+      "wallet": "0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65",
+      "ballotKey": "nacional",
+      "ballotId": "0x337013995cc588a18ad548fe2d20f6f00f0735b6bb7b5b6fedd1336d088e7b13",
+      "optionKey": null,
+      "optionId": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "blank": true,
+      "txHash": "0x77b1cdf063610b6be19a96507b0b3e7fea800427ed7f50424acdd9427016f541",
+      "blockNumber": 35
+    }
+  ],
+  "results": {
+    "election": {
+      "state": "Abierta",
+      "stateCode": 1,
+      "totalVotesCast": 6,
+      "ballotCount": 3,
+      "voterCount": 6
+    },
+    "ballots": [
+      {
+        "ballotKey": "nacional",
+        "ballotId": "0x337013995cc588a18ad548fe2d20f6f00f0735b6bb7b5b6fedd1336d088e7b13",
+        "totalVotes": 3,
+        "blankVotes": 1,
+        "options": [
+          {
+            "optionKey": "nacional_lista_1",
+            "optionId": "0x04ada3d056cfa317f5bbe5afa04e86e2905dfaa2e90384d4233896aefa20baa2",
+            "votes": 1
+          },
+          {
+            "optionKey": "nacional_lista_2",
+            "optionId": "0xbaec1c9ce953a37e0460736d32dc9b916ecead3ba77951f1e2b0c40ec0ff19da",
+            "votes": 1
+          },
+          {
+            "optionKey": "nacional_lista_3",
+            "optionId": "0x386d543e85417296d454442ad0e3de57314c496a86aede81f38e94f83ed29e8d",
+            "votes": 0
+          }
+        ]
+      },
+      {
+        "ballotKey": "departamental_lima",
+        "ballotId": "0x0e99bb33619fbc2329b4e64281d1b1f1bc020a1cc5f8457333c9682f26e2de58",
+        "totalVotes": 2,
+        "blankVotes": 1,
+        "options": [
+          {
+            "optionKey": "departamental_lista_1",
+            "optionId": "0x448f39fadffcf4f61540b9c484f46e1971cd067e288b50b099e76e3612900de2",
+            "votes": 1
+          },
+          {
+            "optionKey": "departamental_lista_2",
+            "optionId": "0x1328165dc3b54446e317cd1160bd14bb5e8296ff5bccae3d83fe4178fa3d502c",
+            "votes": 0
+          }
+        ]
+      },
+      {
+        "ballotKey": "capitulo_lima_centro",
+        "ballotId": "0x029089961102f588a4b6e96f973b690ea129ff0c6c975afd426d78ab2d13b05e",
+        "totalVotes": 1,
+        "blankVotes": 0,
+        "options": [
+          {
+            "optionKey": "capitulo_lista_1",
+            "optionId": "0x68c7cefb961be684489b95e73df61dcc180c9209de13a90cf64975a88f718183",
+            "votes": 0
+          },
+          {
+            "optionKey": "capitulo_lista_2",
+            "optionId": "0x95f5db1ce0e12b5a89bad65e815d46e1bc62e0fc5daf6fc4780bf011732a4a2a",
+            "votes": 1
+          }
+        ]
+      }
+    ]
+  },
+  "transactions": [
+    {
+      "step": "createElection(elecciones_cip_2026_demo)",
+      "hash": "0xe58752179f9ad77c8afe50a9fcd4dacdce0b371f0ff563b53fc0b81e71e60777",
+      "blockNumber": 6
+    },
+    {
+      "step": "createBallot(nacional)",
+      "hash": "0x9e44eada52ad19f167664e1726febcdd69dd63bf5b8f084da9d32672feb40009",
+      "blockNumber": 7
+    },
+    {
+      "step": "addOption(nacional.nacional_lista_1)",
+      "hash": "0xbd222651565c0be8bb9ccb57c36d5f8ab57a010e4481d965c5770e5ebd710f5b",
+      "blockNumber": 8
+    },
+    {
+      "step": "addOption(nacional.nacional_lista_2)",
+      "hash": "0xa1f750ad534c5c59f610e050f66afb8d6866a4fc7d4731f645682fee47dcd459",
+      "blockNumber": 9
+    },
+    {
+      "step": "addOption(nacional.nacional_lista_3)",
+      "hash": "0xe1fca921420626daee45186cb413d47baa5a0a1f9b8837e4b98cd4127c1011ba",
+      "blockNumber": 10
+    },
+    {
+      "step": "createBallot(departamental_lima)",
+      "hash": "0x0e9cf7b6d8b10d113c1309bc3915d77c8897905d823a99de27c73bdbddcd0193",
+      "blockNumber": 11
+    },
+    {
+      "step": "addOption(departamental_lima.departamental_lista_1)",
+      "hash": "0x213a52b3353fbb99a56fece80ba0cd20aa724f21b141ee2b29cea91b6a7cc7be",
+      "blockNumber": 12
+    },
+    {
+      "step": "addOption(departamental_lima.departamental_lista_2)",
+      "hash": "0xc4af48ea0d5bd037294c8c74a6f5f63a5335cc54cbd9ecba0ce6c003fc51e3e0",
+      "blockNumber": 13
+    },
+    {
+      "step": "createBallot(capitulo_lima_centro)",
+      "hash": "0x17049f8a68c9b5c977d33153bd7630ab42f0b2cc7ca98f8fd9525ddf460ff3c9",
+      "blockNumber": 14
+    },
+    {
+      "step": "addOption(capitulo_lima_centro.capitulo_lista_1)",
+      "hash": "0x5cf6ca9928129f60193d6751f6afa0821edfad56c836f3ad630cc4c8ed9ce10b",
+      "blockNumber": 15
+    },
+    {
+      "step": "addOption(capitulo_lima_centro.capitulo_lista_2)",
+      "hash": "0x5393722a7b630030d91cab6a3a31dc487aee75832c10d01b5b4bad52ec10e02a",
+      "blockNumber": 16
+    },
+    {
+      "step": "registerVoter(votante_1)",
+      "hash": "0xa5506dbef6a798c24b5c6694ebde61410df6f1343b9926477c0060416f7cb894",
+      "blockNumber": 17
+    },
+    {
+      "step": "registerVoter(votante_2)",
+      "hash": "0x91c4af68436f75e1fba01028d8fa517cbae64ff0855aacb32b542cb136454c56",
+      "blockNumber": 18
+    },
+    {
+      "step": "registerVoter(votante_3)",
+      "hash": "0xd22b75ade11e16f4edfbac487d388bc37d79e3783b436003c50e94b5b223e897",
+      "blockNumber": 19
+    },
+    {
+      "step": "registerVoter(votante_4)",
+      "hash": "0x3712425fb56ea9bfb7999785fc104b1884ce98bab6ababf2b4d2e9451dc01b70",
+      "blockNumber": 20
+    },
+    {
+      "step": "registerVoter(votante_5)",
+      "hash": "0x8c0110b5f22e985b48a133a65cd211b530800d3dd41a1c3ad7f0213558013f91",
+      "blockNumber": 21
+    },
+    {
+      "step": "registerVoter(votante_6)",
+      "hash": "0x0b047f59c07ed3a169a6df1ca4cc297530ec90625e3a0a9a9049939a0b6a57c0",
+      "blockNumber": 22
+    },
+    {
+      "step": "issueCredential(votante_1)",
+      "hash": "0xc87e4d558383195d6edef230bbbc11b35a4da7e28dff17ed81950887226603f7",
+      "blockNumber": 23
+    },
+    {
+      "step": "issueCredential(votante_2)",
+      "hash": "0x66bca0492ba83978e4054ca1a57094db492eb700cc9a0d57b5ab1eb04115d976",
+      "blockNumber": 24
+    },
+    {
+      "step": "issueCredential(votante_3)",
+      "hash": "0x3395209c6557cf35cb01a610194dd46e5eae7c94402b0d2ab1b8a841c0b1b634",
+      "blockNumber": 25
+    },
+    {
+      "step": "issueCredential(votante_4)",
+      "hash": "0x15391887d7757f8c188564c4914fd6ea59b95714c540f4bb6a9edfd7e02a5329",
+      "blockNumber": 26
+    },
+    {
+      "step": "issueCredential(votante_5)",
+      "hash": "0xf91257cff1b1c5da6914b2327715226e42d448a2d972344513fc4c336af7a07a",
+      "blockNumber": 27
+    },
+    {
+      "step": "setVoterEnabled(votante_5, false)",
+      "hash": "0x8bfa96b5eff129044c00d6be77868237b554e093d57086e27fec6d731acb0973",
+      "blockNumber": 28
+    },
+    {
+      "step": "openElection",
+      "hash": "0xd94cd928eb20c83715ec3caf22f329763d37cfda932215d897eca86073694ead",
+      "blockNumber": 29
+    },
+    {
+      "step": "castVote(votante_2, nacional)",
+      "hash": "0xe312a22e8d4107e0132c2925cefd6f7f1eb9f5d29c102ec65cdb3853c1194f9d",
+      "blockNumber": 30
+    },
+    {
+      "step": "castVote(votante_2, departamental_lima)",
+      "hash": "0xd246589370fb5665cecd241f043e2c5349f76821d39e89b6b7b85a0f44bb14eb",
+      "blockNumber": 31
+    },
+    {
+      "step": "castVote(votante_2, capitulo_lima_centro)",
+      "hash": "0x238f3ac06710ddfd5a89f2286969e95e6562c22e5d56d55f221e4d8b92724bfb",
+      "blockNumber": 32
+    },
+    {
+      "step": "castVote(votante_3, nacional)",
+      "hash": "0x45c83d21705289f473bef46dd3581ee4ee5a5ffbd63a129af29d29caa92d753c",
+      "blockNumber": 33
+    },
+    {
+      "step": "castVote(votante_3, departamental_lima)",
+      "hash": "0x7af3f801af3ec6699607da7c55abd6ccb3fb5bbe484da4b44f71d9eb44426236",
+      "blockNumber": 34
+    },
+    {
+      "step": "castVote(votante_4, nacional)",
+      "hash": "0x77b1cdf063610b6be19a96507b0b3e7fea800427ed7f50424acdd9427016f541",
+      "blockNumber": 35
+    }
+  ]
+}

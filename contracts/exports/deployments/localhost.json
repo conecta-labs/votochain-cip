@@ -1,0 +1,49 @@
+{
+  "abiVersion": "1.0.0",
+  "network": "localhost",
+  "chainId": 31337,
+  "rpcUrl": "http://127.0.0.1:8545",
+  "deployedAt": "2026-12-19T13:09:22.849Z",
+  "deployer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+  "contracts": {
+    "VotoChainCredential": {
+      "address": "0x5FbDB2315678afecb367f032d93F642f64180aa3",
+      "deploymentBlock": 1,
+      "transactionHash": "0xd6649994642651d8a9f3d10060bfa536c13fe19ef2edaddd17814ffa72c69b14"
+    },
+    "VotoChainElection": {
+      "address": "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512",
+      "deploymentBlock": 2,
+      "transactionHash": "0xe048c13dd32263c440a75a76e7bfaebbb05d8c0366e98050e0816b09041ff5f1"
+    }
+  },
+  "roles": {
+    "DEFAULT_ADMIN_ROLE": "0x0000000000000000000000000000000000000000000000000000000000000000",
+    "ADMIN_ELECTORAL_ROLE": "0x8769b49b596cc7ed580cb6e4a7f5aa9c6127fb3b0562428cb28109a1074afab4",
+    "CREDENTIAL_ISSUER_ROLE": "0x5133975c38b830510f2f2cd682e844d90f1cbedf9b784fbcfeabdd6264e7a1c3",
+    "MINTER_ROLE": "0x9f2df0fed2c77648de5860a4cc508cd0818c85b8b8a1ab4ceeef8d981c8956a6"
+  },
+  "roleHolders": {
+    "defaultAdmin": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+    "adminElectoral": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+    "credentialIssuer": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+    "credentialMinter": "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512"
+  },
+  "setupTransactions": [
+    {
+      "step": "VotoChainCredential.grantRole(MINTER_ROLE, VotoChainElection)",
+      "hash": "0x87243ca0fac0f108e5d7f663ad4b910ffe48b06b2f36f8afccc544b228ec93ae",
+      "blockNumber": 3
+    },
+    {
+      "step": "VotoChainElection.grantRole(ADMIN_ELECTORAL_ROLE, 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266)",
+      "hash": "0x2cade942ec4f0e2bc3eb7c682cb96ade15aebaefc70be364890ba5c9ce5f3d2e",
+      "blockNumber": 4
+    },
+    {
+      "step": "VotoChainElection.grantRole(CREDENTIAL_ISSUER_ROLE, 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266)",
+      "hash": "0xef8d106f2d60b84d39f5b58f9a5506a6bd899c54a5f0e272f5164580e9c848ff",
+      "blockNumber": 5
+    }
+  ]
+}

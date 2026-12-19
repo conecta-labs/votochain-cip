@@ -1,0 +1,21 @@
+# Dependencias y artefactos locales de Hardhat
+node_modules/
+artifacts/
+cache/
+coverage/
+coverage.json
+typechain-types/
+
+# Secretos: nunca versionar .env reales (solo .env.example)
+.env
+.env.*
+!.env.example
+
+# Manifiestos de despliegue de redes externas (se generan al desplegar autorizadamente)
+exports/deployments/testnet.json
+exports/deployments/sepolia.json
+exports/deployments/amoy.json
+exports/deployments/hardhat.json
+exports/demo-seed.testnet.json
+exports/demo-seed.sepolia.json
+exports/demo-seed.amoy.json

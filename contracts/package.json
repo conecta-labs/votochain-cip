@@ -1,0 +1,26 @@
+{
+  "name": "votochain-cip-contracts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "VotoChain CIP - contratos electorales Solidity (credencial SBT ERC-5192 + proceso electoral) y despliegue Hardhat",
+  "license": "UNLICENSED",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "node": "hardhat node",
+    "clean": "hardhat clean",
+    "export": "hardhat run scripts/export.js",
+    "deploy:local": "hardhat run scripts/deploy.js --network localhost",
+    "seed:local": "hardhat run scripts/seed.js --network localhost",
+    "demo:local": "hardhat run scripts/deploy.js --network localhost && hardhat run scripts/seed.js --network localhost",
+    "deploy:testnet": "hardhat run scripts/deploy.js --network testnet"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "^5.7.0"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "dotenv": "^16.4.5",
+    "hardhat": "^2.30.0"
+  }
+}
