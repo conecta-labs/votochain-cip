@@ -526,6 +526,59 @@ async def test_seed_roll_entries_respect_jurisdiction_for_all_voters(client) -> 
 
 
 @pytest.mark.asyncio
+async def test_chapter_code_aliases_resolve_to_seed_chapters(client) -> None:
+    """El frontend sugiere LIMA_CENTRO; el seed canonico es CAP_LIMA_CENTRO. Ambos funcionan."""
+    headers = await admin_headers(client)
+    created_user = await client.post(
+        f"{API}/admin/users",
+        headers=headers,
+        json={
+            "email": "alias.votante@votochain.demo",
+            "password": "ClaveAlias2026!",
+            "role": "VOTANTE",
+            "colegiado": {
+                "full_name": "Colegiado Alias",
+                "fictional_dni": "00000020",
+                "cip_code": "CIP-DEMO-0020",
+                "department_code": "LIMA",
+                "chapter_code": "LIMA_CENTRO",
+            },
+        },
+    )
+    assert created_user.status_code == 201, created_user.text
+    assert created_user.json()["colegiado"]["chapter_code"] == "CAP_LIMA_CENTRO"
+
+    election = await _create_election(client, headers, name="Eleccion alias")
+    ballot = await _create_ballot(
+        client, headers, election["id"], "Capitulo alias", "CAPITULO", "LIMA_CENTRO"
+    )
+    assert ballot["jurisdiction_code"] == "CAP_LIMA_CENTRO"
+    assert ballot["jurisdiction_chain_id"] == "0x" + keccak(text=LIMA_CENTRO_CHAPTER_ID).hex()
+
+    mismatch = await _create_ballot(client, headers, election["id"], "Capitulo mal", "CAPITULO", "LIMA_NORTE")
+    # LIMA_NORTE existe pero pertenece a LIMA; se crea correctamente (es capitulo de Lima)
+    assert mismatch["jurisdiction_code"] == "CAP_LIMA_NORTE"
+    bad_user = await client.post(
+        f"{API}/admin/users",
+        headers=headers,
+        json={
+            "email": "alias.malo@votochain.demo",
+            "password": "ClaveAlias2026!",
+            "role": "VOTANTE",
+            "colegiado": {
+                "full_name": "Colegiado Mal",
+                "fictional_dni": "00000021",
+                "cip_code": "CIP-DEMO-0021",
+                "department_code": "AREQUIPA",
+                "chapter_code": "LIMA_CENTRO",
+            },
+        },
+    )
+    assert bad_user.status_code == 422
+    assert bad_user.json()["error"]["code"] == "JURISDICTION_LEVEL_INVALID"
+
+
+@pytest.mark.asyncio
 async def test_seeded_election_catalog_for_voter(client) -> None:
     headers = await login(client, "votante1@votochain.demo", "DemoVotante2026!")
     elections = await client.get(f"{API}/elections", headers=headers)

@@ -188,7 +188,12 @@ Notas de mapeo (ABI v1.0.0):
   jurisdicción))`. La jurisdicción se define en la **cédula**; las listas/opciones la heredan.
 - `REGISTRAR_LISTA` = `addOption`: argumentos `(electionId, ballotId, optionId, name)`; el
   `optionId` es `lists.chain_list_id = keccak256(utf8(list.id))`. No envía número ni
-  jurisdicción (son metadatos PostgreSQL).
+  jurisdicción (son metadatos PostgreSQL). El campo `ballot_id` es opcional en la petición
+  (el frontend lo envía junto con `list_id`); si se envía debe coincidir con la cédula real
+  de la lista o responde `422 OPERATION_TARGET_INVALID`.
+- Alias de códigos de capítulo: el backend acepta `LIMA_CENTRO`/`LIMA_NORTE`/`AREQUIPA_SUR`
+  y los resuelve a los códigos canónicos del seed `CAP_LIMA_CENTRO`/`CAP_LIMA_NORTE`/
+  `CAP_AREQUIPA_SUR` (coincidiendo con los placeholders del frontend).
 - `HABILITAR_PARTICIPANTE` = `registerVoter`: requiere solo `participant_id`; `participantId`
   = `keccak256(utf8(colegiado.id))`; `departmentId`/`chapterId` = `chain_jurisdiction_id` del
   departamento/capítulo del colegiado. **No incluye billetera ni cédula**. El alta deja al

@@ -149,15 +149,14 @@ async def test_admin_can_manage_operations_requires_valid_target(client: AsyncCl
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "OPERATION_TARGET_INVALID"
 
-    bad_list = await client.post(
+    bad_extra = await client.post(
         f"{API}/admin/elections/{SEED_ELECTION_ID}/operations",
         headers=headers,
         json={
-            "operation_type": "REGISTRAR_LISTA",
-            "idempotency_key": "llave-con-ballot-de-mas",
+            "operation_type": "REGISTRAR_ELECCION",
+            "idempotency_key": "llave-con-campo-de-mas",
             "list_id": SEED_NATIONAL_LIST_1,
-            "ballot_id": "a1c2e3f4-5b6d-4a7c-8e9f-0a1b2c3d4e5f",
         },
     )
-    assert bad_list.status_code == 422
-    assert bad_list.json()["error"]["code"] == "OPERATION_TARGET_INVALID"
+    assert bad_extra.status_code == 422
+    assert bad_extra.json()["error"]["code"] == "OPERATION_TARGET_INVALID"

@@ -60,7 +60,7 @@ from app.services.wallet_service import get_active_link
 _ALLOWED_FIELDS: dict[str, set[str]] = {
     OperationType.REGISTRAR_ELECCION.value: set(),
     OperationType.REGISTRAR_CEDULA.value: {"ballot_id"},
-    OperationType.REGISTRAR_LISTA.value: {"list_id"},
+    OperationType.REGISTRAR_LISTA.value: {"list_id", "ballot_id"},
     OperationType.HABILITAR_PARTICIPANTE.value: {"participant_id"},
     OperationType.EMITIR_CREDENCIAL.value: {"participant_id"},
     OperationType.REVOCAR_CREDENCIAL.value: {"participant_id", "reason"},
@@ -388,6 +388,11 @@ async def create_operation(
             raise not_found(ErrorCode.LIST_NOT_FOUND, "Lista no encontrada en la eleccion")
         if electoral_list.chain_registered:
             raise conflict(ErrorCode.LIST_ALREADY_REGISTERED, "La lista ya esta registrada en cadena")
+        if data.ballot_id is not None and data.ballot_id != electoral_list.ballot_id:
+            raise unprocessable(
+                ErrorCode.OPERATION_TARGET_INVALID,
+                "ballot_id no corresponde a la cedula de la lista indicada",
+            )
         ballot = await session.get(Ballot, electoral_list.ballot_id)
         assert ballot is not None
         payload.update(

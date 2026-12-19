@@ -17,7 +17,7 @@ vinculación segura de billetera y verificación de operaciones on-chain contra 
 - SQLAlchemy 2 async + asyncpg + Alembic (PostgreSQL 16; SQLite solo en pruebas)
 - PyJWT (HS256), Argon2id (`argon2-cffi`) para contraseñas
 - `httpx` (JSON-RPC), `eth-account` (recuperación `personal_sign`), `eth-abi`/`eth-utils` (ABI, keccak)
-- pytest + httpx ASGITransport + aiosqlite (75 pruebas)
+- pytest + httpx ASGITransport + aiosqlite (77 pruebas)
 
 ## Estructura
 
@@ -37,7 +37,7 @@ backend/
     scripts/                # seed_demo.py, export_openapi.py
   abi/VotoChainElection.json  # copia exacta del ABI final v1.0.0 exportado por Carril 3
   migrations/               # Alembic (0001_initial)
-  tests/                    # 75 pruebas automatizadas
+  tests/                    # 77 pruebas automatizadas
   Dockerfile
   .env.example
 ```
@@ -181,7 +181,7 @@ En `ENVIRONMENT=production` el seed se niega a usar contraseñas por defecto: ex
 
 ```bash
 cd backend
-pytest -q          # 75 pruebas (SQLite en memoria + FakeChainClient + MockTransport RPC)
+pytest -q          # 77 pruebas (SQLite en memoria + FakeChainClient + MockTransport RPC)
 ruff check app tests
 ```
 
@@ -247,6 +247,10 @@ Errores uniformes: `{"error":{"code":"CODIGO_ESTABLE","message":"...","details":
 - `ABRIR_ELECCION` pre-valida en la proyección: al menos una cédula con opciones y un votante
   registrado en cadena, y ninguna operación `pending` (`409 ELECTION_NOT_READY` /
   `PENDING_OPERATIONS_EXIST`). El contrato sigue siendo la autoridad final.
+- **75 → 77 pruebas** tras la conciliación con el frontend: `REGISTRAR_LISTA` acepta
+  `ballot_id` opcional si coincide con la cédula de la lista (el frontend envía ambos) y los
+  códigos de capítulo `LIMA_CENTRO`/`LIMA_NORTE`/`AREQUIPA_SUR` se resuelven a los canónicos
+  `CAP_*` del seed.
 - El contrato también expone `setVoterEnabled`, `setVoterJurisdiction` y `replaceWallet`; el
   backend no crea operaciones para ellas en este MVP (mantiene su política restrictiva de
   reemplazo de billetera). Sus eventos se indexan si aparecen en logs del contrato.

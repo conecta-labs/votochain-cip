@@ -21,10 +21,15 @@ class OperationCreateRequest(BaseModel):
             "examples": [
                 {
                     "operation_type": "HABILITAR_PARTICIPANTE",
-                    "idempotency_key": "habilitar-eleccion-demo-votante1-nacional",
-                    "ballot_id": "a1c2e3f4-5b6d-4a7c-8e9f-0a1b2c3d4e5f",
-                    "participant_id": "44444444-4444-4444-8444-444444444441",
-                }
+                    "idempotency_key": "registrar-votante-demo-1",
+                    "participant_id": "f0000000-0000-4000-8000-000000000001",
+                },
+                {
+                    "operation_type": "REGISTRAR_LISTA",
+                    "idempotency_key": "registrar-opcion-nacional-1",
+                    "ballot_id": "b0000000-0000-4000-8000-000000000001",
+                    "list_id": "01000000-0000-4000-8000-000000000001",
+                },
             ]
         }
     )

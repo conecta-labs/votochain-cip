@@ -888,6 +888,46 @@ async def test_chain_errors_retry_until_failed_then_retry_endpoint(
 
 
 @pytest.mark.asyncio
+async def test_add_option_accepts_optional_matching_ballot_id_from_frontend(
+    client, fake_chain: FakeChainClient
+) -> None:
+    """El frontend envia {ballot_id, list_id} para REGISTRAR_LISTA; se acepta ballot_id
+    solo si coincide con la cedula real de la lista (compatibilidad de integracion)."""
+    headers = await admin_headers(client)
+    await _register_election(client, headers, fake_chain)
+    body = {
+        "operation_type": "REGISTRAR_LISTA",
+        "idempotency_key": "opt-con-ballot",
+        "ballot_id": NATIONAL["id"],
+        "list_id": SEED_OPTION_NACIONAL_1,
+    }
+    created = await client.post(
+        f"{API}/admin/elections/{SEED_ELECTION_ID}/operations", headers=headers, json=body
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["call"]["function"] == "addOption"
+    assert created.json()["call"]["args"][2] == _chain(SEED_OPTION_NACIONAL_1)
+    replay = await client.post(
+        f"{API}/admin/elections/{SEED_ELECTION_ID}/operations", headers=headers, json=body
+    )
+    assert replay.status_code == 200
+    assert replay.json()["idempotent_replay"] is True
+
+    mismatched = await client.post(
+        f"{API}/admin/elections/{SEED_ELECTION_ID}/operations",
+        headers=headers,
+        json={
+            "operation_type": "REGISTRAR_LISTA",
+            "idempotency_key": "opt-ballot-distinto",
+            "ballot_id": SEED_BALLOTS[1]["id"],
+            "list_id": SEED_OPTION_NACIONAL_1,
+        },
+    )
+    assert mismatched.status_code == 422
+    assert mismatched.json()["error"]["code"] == "OPERATION_TARGET_INVALID"
+
+
+@pytest.mark.asyncio
 async def test_operation_endpoints_404_and_chain_not_configured(
     client, fake_chain: FakeChainClient, monkeypatch
 ) -> None:

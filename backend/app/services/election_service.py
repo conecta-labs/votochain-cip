@@ -85,6 +85,9 @@ async def _require_jurisdiction(
     session: AsyncSession, code: str, expected_level: str | None = None
 ) -> Jurisdiction:
     jurisdiction = await session.scalar(select(Jurisdiction).where(Jurisdiction.code == code))
+    # Compatibilidad de alias para capitulos: LIMA_CENTRO -> CAP_LIMA_CENTRO (seed/demo).
+    if jurisdiction is None and not code.startswith("CAP_"):
+        jurisdiction = await session.scalar(select(Jurisdiction).where(Jurisdiction.code == f"CAP_{code}"))
     if jurisdiction is None:
         raise not_found(ErrorCode.JURISDICTION_NOT_FOUND, f"Jurisdiccion {code!r} no encontrada")
     if expected_level is not None and jurisdiction.level != expected_level:
@@ -168,14 +171,15 @@ def _serialize_user(user: User, active_link: WalletLink | None) -> UserAdminOut:
 
 async def _validate_colegiado_jurisdictions(
     session: AsyncSession, department_code: str, chapter_code: str
-) -> None:
-    await _require_jurisdiction(session, department_code, JurisdictionLevel.DEPARTAMENTAL.value)
+) -> tuple[str, str]:
+    department = await _require_jurisdiction(session, department_code, JurisdictionLevel.DEPARTAMENTAL.value)
     chapter = await _require_jurisdiction(session, chapter_code, JurisdictionLevel.CAPITULO.value)
-    if chapter.parent_code != department_code:
+    if chapter.parent_code != department.code:
         raise unprocessable(
             ErrorCode.JURISDICTION_LEVEL_INVALID,
             "El capitulo no pertenece al departamento indicado",
         )
+    return department.code, chapter.code
 
 
 async def create_user(session: AsyncSession, *, actor: User, data: UserCreate) -> UserAdminOut:
@@ -190,6 +194,8 @@ async def create_user(session: AsyncSession, *, actor: User, data: UserCreate) -
         status=UserStatus.ACTIVO.value,
         full_name=(data.full_name or "").strip() or None,
     )
+    canonical_department = ""
+    canonical_chapter = ""
     if data.role == Role.VOTANTE:
         assert data.colegiado is not None  # validado por schema
         profile: ColegiadoCreate = data.colegiado
@@ -197,7 +203,9 @@ async def create_user(session: AsyncSession, *, actor: User, data: UserCreate) -
             raise conflict(ErrorCode.COLEGIADO_DNI_EXISTS, "El DNI ficticio ya esta registrado")
         if await session.scalar(select(Colegiado.id).where(Colegiado.cip_code == profile.cip_code)):
             raise conflict(ErrorCode.COLEGIADO_CIP_EXISTS, "El codigo CIP ficticio ya esta registrado")
-        await _validate_colegiado_jurisdictions(session, profile.department_code, profile.chapter_code)
+        canonical_department, canonical_chapter = await _validate_colegiado_jurisdictions(
+            session, profile.department_code, profile.chapter_code
+        )
         if not user.full_name:
             user.full_name = profile.full_name
     session.add(user)
@@ -210,8 +218,8 @@ async def create_user(session: AsyncSession, *, actor: User, data: UserCreate) -
             full_name=data.colegiado.full_name.strip(),
             fictional_dni=data.colegiado.fictional_dni,
             cip_code=data.colegiado.cip_code,
-            department_code=data.colegiado.department_code,
-            chapter_code=data.colegiado.chapter_code,
+            department_code=canonical_department,
+            chapter_code=canonical_chapter,
             status=UserStatus.ACTIVO.value,
         )
         session.add(colegiado)
@@ -286,7 +294,9 @@ async def update_user(session: AsyncSession, *, actor: User, user_id: str, data:
                     ErrorCode.COLEGIADO_HAS_ROLL_ENTRIES,
                     "No se puede cambiar la jurisdiccion de un colegiado que ya esta en un padron",
                 )
-            await _validate_colegiado_jurisdictions(session, new_department, new_chapter)
+            new_department, new_chapter = await _validate_colegiado_jurisdictions(
+                session, new_department, new_chapter
+            )
             user.colegiado.department_code = new_department
             user.colegiado.chapter_code = new_chapter
             changes.append("jurisdiction")
