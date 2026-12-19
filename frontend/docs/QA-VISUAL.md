@@ -2,6 +2,8 @@
 
 Fecha: 2026-12-19. Navegador: Chrome headless vía Playwright Core (script temporal fuera del repo). Build evaluado: **producción** (`npm run build`, servida estáticamente con fallback SPA) y también dev-server.
 
+> Nota: este documento cubre el QA visual en modo `temporary-demo` (sin backend). La prueba funcional contra Hardhat + contratos v1.0.0 + PostgreSQL/FastAPI + seed con MetaMask EIP-1193 firmando de verdad está en [`E2E-INTEGRACION.md`](E2E-INTEGRACION.md) (65 aserciones, 0 errores de consola).
+
 ## Resultado
 
 - **21/21 vistas medidas sin overflow horizontal**: `documentElement.scrollWidth === clientWidth`, `body.scrollWidth === clientWidth`, `window.scrollX` máximo = 0.

@@ -24,7 +24,7 @@ El token (`read:packages`) debe estar fuera del repo: en tu `~/.npmrc` o como `N
 cd frontend
 npm install
 npm start          # http://localhost:4200
-npm test           # 53 tests (Vitest + Angular unit-test)
+npm test           # 10 archivos / 60 tests (Vitest + Angular unit-test)
 npm run typecheck  # tsc app + spec sin emitir
 npm run build      # build de producción en dist/frontend
 ```
@@ -158,7 +158,7 @@ Decisiones clave:
 - **Roles**: `ADMIN_ELECTORAL`, `VOTANTE`, `PERSONERO` (el frontend normaliza `PERSONERO` a su rol interno `PERSONERO_AUDITOR` y envía `PERSONERO` a la API). En cadena: `ADMIN_ELECTORAL_ROLE`, `CREDENTIAL_ISSUER_ROLE`, `MINTER_ROLE` (SBT). La UI solo oculta/muestra; FastAPI y el contrato validan la autorización real.
 - **Sesión**: JWT en memoria + `sessionStorage` (se borra al cerrar la pestaña; nunca `localStorage`). El interceptor solo lo envía a `apiUrl`. Un 401 cierra sesión y redirige a `/login?expired=1`.
 - **Billetera**: `eth_requestAccounts`, `eth_chainId`, `wallet_switchEthereumChain`, `wallet_addEthereumChain` (4902), `accountsChanged`, `chainChanged`, `disconnect`, `personal_sign` con verificación local de firma recuperada. No se piden ni almacenan claves privadas.
-- **Vinculación**: `POST /wallet/challenges` → firma `personal_sign` del mensaje exacto → `POST /wallet/verify`. Desafío de un solo uso, con expiración validada y dirección ligada a la cuenta conectada. La UI bloquea reemplazar una billetera ya vinculada.
+- **Vinculación**: `POST /wallet/challenge` → firma `personal_sign` del mensaje exacto → `POST /wallet/verify`. Desafío de un solo uso, con expiración validada y dirección ligada a la cuenta conectada. La UI bloquea reemplazar una billetera ya vinculada.
 - **Voto**: sale de la billetera del votante directo al contrato con Ethers (`castVote`). El backend no recibe la selección. La página bloquea doble envío (`findActive` por `vote:electionId:ballotId`) y la máquina de estados es `signing → pending → confirmed | failed | rejected`.
 - **Confirmación estricta**: una operación solo pasa a `confirmed` con recibo minado `status === 1`; para votos además se exige evento `VoteCast` con `txHash`/`logIndex` y `hasVoted === true` leído del contrato. Un recibo sin evidencia, status 0, transacción reemplazada/cancelada o error de red **no** se muestra como confirmado. Las operaciones pendientes se reconcilian tras recargar (`sessionStorage` + `waitForTransaction`).
 - **Errores**: `AppError` con código/mensaje en español; errores de wallet (`4001`, `-32002`, `4902`, cuenta cambiada, firma inválida), API (`0/401/403/404/409/422/5xx`, `detail` FastAPI) y contrato (`AlreadyVoted`, `ElectionNotOpen`, `ElectionClosed`, `NotEligible`, `InvalidCredential`, `InvalidOption`, `InvalidBallot`, `NotAuthorized`, `TX_REPLACED`, etc.).
@@ -169,12 +169,15 @@ Decisiones clave:
 - `npm test`: **10 archivos / 60 tests** en verde (config runtime, roles/JWT, errores API, UUID→bytes32, ABI v1.0.0 y errores de contrato, wallet EIP-1193, gate de billetera, máquina de estados de voto/admin con operaciones backend, adaptador temporal).
 - `npm run build`: build de producción OK (inicial ~1.46 MB raw / ~258 KB transfer; gráficos ECharts en chunk lazy de auditoría ~649 KB).
 - QA visual con Chrome headless vía Playwright (script temporal fuera del repo, resultados en `docs/qa/qa-results.json` y capturas en `docs/qa/`): 1440×900 y 390×844, sin overflow horizontal (`docOverflow=0`, `scrollWidth` = viewport) en portal, login, gate `/app/conectar`, panel, cédula, modal, admin (elecciones, cédulas, padrón, usuarios), y auditoría. Para el QA se inyectó un doble EIP-1193 controlado **solo en el arnés de Playwright** (no en la app) para simular MetaMask conectada en chainId 31337; la app siempre usa `window.ethereum` real. Revisar `docs/qa/qa-results.json` para el detalle y posibles avisos de consola.
+- **E2E de integración real** (`docs/E2E-INTEGRACION.md`, reporte en `docs/qa/e2e/`): con Hardhat + contratos v1.0.0 + PostgreSQL/FastAPI + seed y build de producción en modo `api`, un arnés Playwright con puente EIP-1193 que firma `personal_sign`/`eth_sendTransaction` reales con cuentas de prueba Hardhat (fuera del repo) recorrió: login admin → gate → 15 operaciones administrativas por backend/MetaMask → vinculación de billetera del votante → voto directo al contrato → comprobante → bloqueo de doble voto → cierre → auditoría del personero. **65 aserciones en verde, 0 errores de consola**; voto `0x21cb44a6…d7daa43`, tally `[1,0,0]`, 15/15 operaciones `confirmed`, 16 eventos indexados sin `voterId` en `VoteCast`.
+- **Hallazgo del Carril 2**: la migración `0001_initial_initial_schema.py` falla en PostgreSQL limpio (`parent_code → jurisdictions.code` sin restricción única previa). El E2E se ejecutó con una copia parcheada de `migrations/` fuera del repo; el fix recomendado está detallado en `docs/E2E-INTEGRACION.md`. No se modificó `backend/`.
 
 ## 7. Inventario, QA y contrato de integración
 
 - [`docs/QA-VISUAL.md`](docs/QA-VISUAL.md) — resumen de QA visual 1440/390, capturas y resultados.
+- [`docs/E2E-INTEGRACION.md`](docs/E2E-INTEGRACION.md) — E2E contra Hardhat + contratos + backend reales, evidencia y hallazgos.
 - [`docs/INVENTARIO-COMPONENTES.md`](docs/INVENTARIO-COMPONENTES.md)
-- [`docs/INTEGRACION-FRONTEND.md`](docs/INTEGRACION-FRONTEND.md) — endpoints FastAPI y ABI propuestos que deben confirmarse con los Carriles 2 y 3 antes de retirar el adaptador temporal.
+- [`docs/INTEGRACION-FRONTEND.md`](docs/INTEGRACION-FRONTEND.md) — endpoints FastAPI y ABI v1.0.0 consumidos, operaciones on-chain y adaptador temporal.
 
 ## 8. Seguridad y límites
 
