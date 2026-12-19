@@ -1,0 +1,165 @@
+name: votochain-cip
+
+# ---------------------------------------------------------------------------
+# VotoChain CIP - stack de desarrollo/despliegue web
+#   db (PostgreSQL, SIN puertos publicados) + migrate + api + frontend (Nginx)
+#   perfiles opcionales: "seed" (datos demo) y "worker" (sincronizacion separada)
+#
+# Uso:
+#   cp deploy/.env.example deploy/.env   # completar secretos reales
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env --profile seed run --rm seed
+# ---------------------------------------------------------------------------
+
+x-backend-env: &backend-env
+  APP_NAME: "VotoChain CIP API"
+  APP_VERSION: "0.1.0"
+  ENVIRONMENT: ${ENVIRONMENT:-production}
+  DOCS_ENABLED: ${DOCS_ENABLED:-false}
+  DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:?define POSTGRES_USER en deploy/.env}:${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en deploy/.env}@db:5432/${POSTGRES_DB:-votochain}
+  JWT_SECRET: ${JWT_SECRET:?define JWT_SECRET (>=32 caracteres aleatorios) en deploy/.env}
+  JWT_ALGORITHM: HS256
+  ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
+  CORS_ORIGINS: '${CORS_ORIGINS:-["http://localhost:4200"]}'
+  WALLET_CHALLENGE_TTL_SECONDS: ${WALLET_CHALLENGE_TTL_SECONDS:-300}
+  # --- Blockchain (configuracion externa; nunca claves privadas aqui) ---
+  CHAIN_RPC_URL: ${CHAIN_RPC_URL:-http://host.docker.internal:8545}
+  CHAIN_ID: ${CHAIN_ID:-31337}
+  CONTRACT_ADDRESS: ${CONTRACT_ADDRESS:-}
+  CONTRACT_ABI_PATH: abi/VotoChainElection.json
+  CHAIN_ADMIN_ROLE: ${CHAIN_ADMIN_ROLE:-}
+  CHAIN_CREDENTIAL_ISSUER_ROLE: ${CHAIN_CREDENTIAL_ISSUER_ROLE:-}
+  CHAIN_REQUIRED_CONFIRMATIONS: ${CHAIN_REQUIRED_CONFIRMATIONS:-1}
+  CHAIN_REQUEST_TIMEOUT_SECONDS: ${CHAIN_REQUEST_TIMEOUT_SECONDS:-10}
+  CHAIN_SYNC_ENABLED: ${CHAIN_SYNC_ENABLED:-true}
+  CHAIN_SYNC_INTERVAL_SECONDS: ${CHAIN_SYNC_INTERVAL_SECONDS:-5}
+  CHAIN_MAX_ATTEMPTS: ${CHAIN_MAX_ATTEMPTS:-20}
+  CHAIN_RETRY_BASE_SECONDS: ${CHAIN_RETRY_BASE_SECONDS:-2}
+  CHAIN_RETRY_MAX_SECONDS: ${CHAIN_RETRY_MAX_SECONDS:-60}
+  CHAIN_EVENT_SCAN_ENABLED: ${CHAIN_EVENT_SCAN_ENABLED:-true}
+  CHAIN_EXPLORER_BASE_URL: ${CHAIN_EXPLORER_BASE_URL:-}
+  RUN_INLINE_WORKER: ${RUN_INLINE_WORKER:-true}
+  # --- Seed demo (solo perfil "seed"; en produccion exige claves explicitas) ---
+  SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
+  SEED_PERSONERO_PASSWORD: ${SEED_PERSONERO_PASSWORD:-}
+  SEED_VOTANTE_PASSWORD: ${SEED_VOTANTE_PASSWORD:-}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?define POSTGRES_USER en deploy/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en deploy/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-votochain}
+    # PostgreSQL NO se publica al host: solo queda en la red interna de Compose.
+    expose:
+      - "5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - backend
+
+  migrate:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    command: ["alembic", "upgrade", "head"]
+    environment: *backend-env
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    networks:
+      - backend
+
+  seed:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    command: ["python", "-m", "app.scripts.seed_demo"]
+    profiles: ["seed"]
+    environment: *backend-env
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+    networks:
+      - backend
+
+  api:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment: *backend-env
+    # Sin puertos al host: solo el frontend/Nginx lo alcanza en la red interna.
+    expose:
+      - "8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=4).status == 200 else 1)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - backend
+
+  worker:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    command: ["python", "-m", "app.workers.chain_sync"]
+    profiles: ["worker"]
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      RUN_INLINE_WORKER: "false"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - backend
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: deploy/frontend.Dockerfile
+      args:
+        FRONTEND_DIR: ${FRONTEND_DIR:-frontend}
+    restart: unless-stopped
+    ports:
+      # Publica solo el frontend/Nginx. En VPS con TLS, apuntar aqui el proxy 443.
+      - "${HTTP_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - backend
+
+volumes:
+  pgdata:
+
+networks:
+  backend:
+    driver: bridge

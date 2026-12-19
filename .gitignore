@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Entorno y secretos (nunca versionar .env reales)
+.env
+.env.*
+!.env.example
+backend/.env
+deploy/.env
+
+# Base de datos local / artefactos
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# Node / frontend (otro carril)
+node_modules/
+frontend/dist/
+frontend/.angular/
+
+# Hardhat / contratos (otro carril)
+contracts/artifacts/
+contracts/cache/
+contracts/node_modules/
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

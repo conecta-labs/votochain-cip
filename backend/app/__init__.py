@@ -1,0 +1,1 @@
+"""VotoChain CIP - Backend FastAPI."""
