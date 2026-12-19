@@ -1,0 +1,45 @@
+{
+  "name": "votochain-cip-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Frontend Angular 22 de VotoChain CIP (Carril 1)",
+  "packageManager": "npm@12.0.2",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test --watch=false",
+    "test:watch": "ng test",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.spec.json --noEmit"
+  },
+  "dependencies": {
+    "@angular/aria": "^22.3.2",
+    "@angular/cdk": "^22.3.2",
+    "@angular/common": "^22.3.0",
+    "@angular/compiler": "^22.3.0",
+    "@angular/core": "^22.3.0",
+    "@angular/forms": "^22.3.0",
+    "@angular/platform-browser": "^22.3.0",
+    "@angular/router": "^22.3.0",
+    "@conecta-labs/ui": "^0.17.0",
+    "@lucide/angular": "^1.87.0",
+    "echarts": "^6.1.0",
+    "ethers": "^6.18.0",
+    "ngx-echarts": "^22.0.0",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^22.3.2",
+    "@angular/cli": "^22.3.2",
+    "@angular/compiler-cli": "^22.3.0",
+    "@tailwindcss/postcss": "^4.3.5",
+    "jsdom": "^31.0.0",
+    "postcss": "^8.5.34",
+    "prettier": "^3.8.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.2",
+    "vitest": "^5.0.0"
+  }
+}

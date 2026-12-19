@@ -1,0 +1,236 @@
+{
+  "results": [
+    {
+      "label": "Portal 1440",
+      "screenshot": "01-portal-1440.png",
+      "ok": true,
+      "viewport": 1440,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 3231,
+      "offenders": []
+    },
+    {
+      "label": "Login 1440",
+      "screenshot": "02-login-1440.png",
+      "ok": true,
+      "viewport": 1440,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 1133,
+      "offenders": []
+    },
+    {
+      "label": "Gate MetaMask 1440",
+      "screenshot": "03-gate-1440.png",
+      "ok": true,
+      "viewport": 1440,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 900,
+      "offenders": []
+    },
+    {
+      "label": "Panel votante 1440",
+      "screenshot": "04-votante-1440.png",
+      "ok": true,
+      "viewport": 1440,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 1431,
+      "offenders": []
+    },
+    {
+      "label": "Cédula digital 1440",
+      "screenshot": "05-cedula-1440.png",
+      "ok": true,
+      "viewport": 1440,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 1083,
+      "offenders": []
+    },
+    {
+      "label": "Modal confirmación 1440",
+      "screenshot": "06-modal-1440.png",
+      "ok": true,
+      "viewport": 1440,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 1025,
+      "offenders": []
+    },
+    {
+      "label": "Admin elecciones 1440",
+      "screenshot": "07-admin-elecciones-1440.png",
+      "ok": true,
+      "viewport": 1440,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 900,
+      "offenders": []
+    },
+    {
+      "label": "Admin cédulas/listas 1440",
+      "screenshot": "08-admin-cedulas-1440.png",
+      "ok": true,
+      "viewport": 1440,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 1207,
+      "offenders": []
+    },
+    {
+      "label": "Admin padrón/credenciales 1440",
+      "screenshot": "09-admin-padron-1440.png",
+      "ok": true,
+      "viewport": 1440,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 1261,
+      "offenders": []
+    },
+    {
+      "label": "Admin usuarios 1440",
+      "screenshot": "10-admin-usuarios-1440.png",
+      "ok": true,
+      "viewport": 1440,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 1203,
+      "offenders": []
+    },
+    {
+      "label": "Admin modal usuario 1440",
+      "screenshot": "11-admin-form-1440.png",
+      "ok": true,
+      "viewport": 1440,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 1203,
+      "offenders": []
+    },
+    {
+      "label": "Auditoría/resultados 1440",
+      "screenshot": "12-auditoria-1440.png",
+      "ok": true,
+      "viewport": 1440,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 1905,
+      "offenders": []
+    },
+    {
+      "label": "Portal 390",
+      "screenshot": "13-portal-390.png",
+      "ok": true,
+      "viewport": 390,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 6165,
+      "offenders": []
+    },
+    {
+      "label": "Login 390",
+      "screenshot": "14-login-390.png",
+      "ok": true,
+      "viewport": 390,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 1214,
+      "offenders": []
+    },
+    {
+      "label": "Gate MetaMask 390",
+      "screenshot": "15-gate-390.png",
+      "ok": true,
+      "viewport": 390,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 1235,
+      "offenders": []
+    },
+    {
+      "label": "Panel votante 390",
+      "screenshot": "16-votante-390.png",
+      "ok": true,
+      "viewport": 390,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 2907,
+      "offenders": []
+    },
+    {
+      "label": "Cédula digital 390",
+      "screenshot": "17-cedula-390.png",
+      "ok": true,
+      "viewport": 390,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 1974,
+      "offenders": []
+    },
+    {
+      "label": "Modal confirmación 390",
+      "screenshot": "18-modal-390.png",
+      "ok": true,
+      "viewport": 390,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 1915,
+      "offenders": []
+    },
+    {
+      "label": "Admin elecciones 390",
+      "screenshot": "19-admin-390.png",
+      "ok": true,
+      "viewport": 390,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 1301,
+      "offenders": []
+    },
+    {
+      "label": "Admin padrón 390",
+      "screenshot": "20-admin-padron-390.png",
+      "ok": true,
+      "viewport": 390,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 2290,
+      "offenders": []
+    },
+    {
+      "label": "Auditoría/resultados 390",
+      "screenshot": "21-auditoria-390.png",
+      "ok": true,
+      "viewport": 390,
+      "docOverflow": 0,
+      "bodyOverflow": 0,
+      "maxScrollX": 0,
+      "pageHeight": 3628,
+      "offenders": []
+    }
+  ],
+  "consoleIssues": []
+}

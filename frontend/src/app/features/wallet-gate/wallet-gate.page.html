@@ -1,0 +1,68 @@
+<div class="mx-auto max-w-3xl space-y-6">
+  <ui-page-header
+    title="Conecta MetaMask para continuar"
+    description="Los paneles autenticados de VotoChain CIP solo se operan con MetaMask conectada y en la red configurada."
+    icon="wallet"
+    tag="Requisito de billetera"
+  />
+
+  <app-demo-mode-banner />
+
+  @if (!wallet.available()) {
+    <ui-alert
+      tone="danger"
+      icon="alert-circle"
+      title="MetaMask no está instalada o el navegador la bloqueó"
+      message="Esta aplicación usa únicamente MetaMask como billetera y firmante EIP-1193 (window.ethereum). Instala la extensión oficial, desbloquéala, permite su ejecución en este sitio y recarga la página."
+    />
+    <div class="flex flex-wrap gap-2">
+      <a
+        [href]="installUrl"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-flex min-h-11 items-center gap-2 rounded-ui bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
+      >
+        <ui-icon name="download" svgClass="h-4 w-4" />
+        Descargar MetaMask
+        <ui-icon name="external-link" svgClass="h-3.5 w-3.5" />
+      </a>
+      <ui-button variant="outline" icon="refresh-cw" (btnClick)="reload()">
+        Ya la instalé o desbloqueé: recargar
+      </ui-button>
+    </div>
+  }
+
+  <voto-wallet-connect
+    [showLink]="false"
+    title="Conexión obligatoria: MetaMask y red configurada"
+    linkBlockedMessage=""
+  />
+
+  <section class="rounded-card border border-border bg-surface p-5 shadow-xs sm:p-6" aria-label="Cómo continuar">
+    <div class="flex items-start gap-3">
+      <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-ui border border-primary-border bg-primary-soft text-primary">
+        <ui-icon name="shield-check" svgClass="h-5 w-5" />
+      </span>
+      <div class="min-w-0 space-y-2">
+        <h2 class="text-sm font-bold text-foreground">Secuencia de acceso</h2>
+        <ol class="list-decimal space-y-1.5 pl-4 text-sm text-muted-foreground">
+          <li>Desbloquea MetaMask y pulsa <strong class="text-foreground">Conectar MetaMask</strong> para autorizar tus cuentas.</li>
+          <li>Verifica que la red activa sea <strong class="text-foreground">{{ runtime.chain().chainName }}</strong> (chainId {{ runtime.chain().chainId }}). Si no coincide, pulsa <strong class="text-foreground">Cambiar a {{ runtime.chain().chainName }}</strong>.</li>
+          <li>Al quedar conectada y en la red correcta, serás redirigido automáticamente a <strong class="text-foreground">{{ destinationLabel() }}</strong>.</li>
+        </ol>
+        <p class="text-xs leading-relaxed text-muted-foreground">
+          No se usan billeteras simuladas ni claves privadas en Angular: las firmas y transacciones siempre salen de MetaMask.
+          Si cambias de cuenta (<code class="rounded bg-muted px-1 py-0.5 font-mono text-foreground">accountsChanged</code>),
+          cambias de red (<code class="rounded bg-muted px-1 py-0.5 font-mono text-foreground">chainChanged</code>) o desconectas,
+          este gate se vuelve a exigir antes de operar cualquier panel.
+        </p>
+      </div>
+    </div>
+    @if (redirecting()) {
+      <div class="mt-4 flex items-center gap-2 border-t border-border pt-4 text-xs font-semibold text-success" role="status">
+        <ui-spinner size="sm" color="primary" label="Redirigiendo" />
+        Billetera y red listas. Redirigiendo a {{ destinationLabel() }}…
+      </div>
+    }
+  </section>
+</div>

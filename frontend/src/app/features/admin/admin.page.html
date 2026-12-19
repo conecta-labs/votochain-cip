@@ -1,0 +1,822 @@
+<div class="space-y-6">
+  <ui-page-header
+    title="Gestión electoral"
+    description="Administra usuarios de prueba, elecciones, cédulas, listas, padrón y credenciales. Las operaciones de cadena las firma la billetera autorizada conectada."
+    icon="settings"
+    tag="Administrador electoral"
+  >
+    <ui-button variant="outline" icon="refresh-cw" [loading]="refreshing()" (btnClick)="reload()">
+      Actualizar
+    </ui-button>
+  </ui-page-header>
+
+  <app-demo-mode-banner />
+
+  <voto-wallet-connect [showLink]="false" title="Billetera autorizada del administrador" />
+
+  @if (loading()) {
+    <div class="space-y-4" aria-busy="true" aria-label="Cargando administración electoral">
+      <div class="rounded-card border border-border bg-surface p-5"><ui-skeleton [lines]="2" /></div>
+      <div class="rounded-card border border-border bg-surface p-5"><ui-skeleton [lines]="6" /></div>
+    </div>
+  } @else if (error() && elections().length === 0) {
+    <ui-empty-state
+      type="error"
+      size="lg"
+      title="No se pudieron cargar los datos de administración"
+      [message]="error() ?? ''"
+      (retryClick)="reload()"
+    />
+  } @else {
+    @if (error()) {
+      <ui-alert tone="warning" icon="alert-triangle" title="No se pudo actualizar la vista" [message]="error() ?? ''" />
+    }
+    @if (chainWarning()) {
+      <ui-alert tone="warning" icon="network" title="Lectura on-chain incompleta" [message]="chainWarning() ?? ''" />
+    }
+
+    <div class="rounded-card border border-border bg-surface px-2 pt-2">
+      <ui-tabs
+        appearance="underline"
+        [tabs]="tabs"
+        [activeTab]="tab()"
+        (tabChange)="onTabChange($event)"
+      />
+    </div>
+
+    @if (elections().length > 1 && tab() !== 'elecciones') {
+      <div class="max-w-xl rounded-card border border-border bg-surface p-4 shadow-xs">
+        <ui-form-field label="Elección activa" hint="Cédulas, listas y padrón se gestionan para esta elección.">
+          <ui-searchable-select
+            [items]="elections()"
+            labelKey="name"
+            valueKey="id"
+            [value]="selectedElectionId()"
+            [allowClear]="false"
+            placeholder="Selecciona una elección"
+            dropdownStrategy="popover"
+            (valueChange)="onElectionSelected($event)"
+          />
+        </ui-form-field>
+      </div>
+    }
+
+    @switch (tab()) {
+      <!-- ── Elecciones ─────────────────────────────────────────────── -->
+      @case ('elecciones') {
+        <section class="space-y-4" aria-labelledby="admin-elections-title">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 id="admin-elections-title" class="text-lg font-bold text-foreground">Elecciones registradas</h2>
+              <p class="mt-1 max-w-3xl text-sm text-muted-foreground">
+                Los metadatos viven en PostgreSQL; el estado <strong>Preparación / Abierta / Cerrada</strong> se lee
+                del contrato. Abrir y cerrar requiere firma de una cuenta autorizada.
+              </p>
+            </div>
+            <ui-button variant="primary" icon="plus" (btnClick)="openForm('election')">
+              Nueva elección
+            </ui-button>
+          </div>
+
+          @if (electionRows().length > 0) {
+            <ui-table
+              [columns]="electionColumns"
+              [data]="electionRows()"
+              [paginate]="false"
+              emptyIcon="building-2"
+              emptyTitle="Sin elecciones registradas"
+              emptyMessage="Crea una elección para comenzar a configurar cédulas y padrón."
+            >
+              <ng-template uiTableCell="name" let-row>
+                <div class="min-w-0">
+                  <p class="text-sm font-bold text-foreground">{{ row.name }}</p>
+                  <p class="mt-0.5 line-clamp-2 text-xs text-muted-foreground">{{ row.description }}</p>
+                </div>
+              </ng-template>
+              <ng-template uiTableCell="stateLabel" let-row>
+                <ui-badge [label]="row.stateLabel" [variant]="row.stateVariant" [dot]="true" />
+              </ng-template>
+              <ng-template uiTableCell="actions" let-row>
+                <div class="flex flex-wrap justify-end gap-2">
+                  @if (!row.chainRegistered) {
+                    <ui-button variant="outline" size="sm" icon="network" (btnClick)="requestRegisterElection(row)">
+                      Registrar en cadena
+                    </ui-button>
+                  }
+                  @if (row.state === 0) {
+                    <ui-button variant="primary" size="sm" icon="power" (btnClick)="requestElectionState(row, 1)">
+                      Abrir elección
+                    </ui-button>
+                  }
+                  @if (row.state === 1) {
+                    <ui-button variant="warning" size="sm" icon="lock" (btnClick)="requestElectionState(row, 2)">
+                      Cerrar elección
+                    </ui-button>
+                  }
+                  @if (row.state === null) {
+                    <ui-badge label="Estado no disponible" variant="warning" icon="alert-triangle" />
+                  }
+                </div>
+              </ng-template>
+
+              <ng-template uiTableMobileCard let-row>
+                <div class="space-y-3 p-4">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <p class="text-sm font-bold text-foreground">{{ row.name }}</p>
+                      <p class="mt-0.5 text-xs text-muted-foreground">{{ row.jurisdiction }}</p>
+                    </div>
+                    <ui-badge [label]="row.stateLabel" [variant]="row.stateVariant" [dot]="true" />
+                  </div>
+                  <p class="text-xs leading-relaxed text-muted-foreground">{{ row.description }}</p>
+                  <dl class="grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                      <dt class="font-semibold text-muted-foreground">Ventana</dt>
+                      <dd class="mt-0.5 text-foreground">{{ row.periodLabel }}</dd>
+                    </div>
+                    <div>
+                      <dt class="font-semibold text-muted-foreground">Cédulas</dt>
+                      <dd class="mt-0.5 text-foreground">{{ row.ballotCount }}</dd>
+                    </div>
+                  </dl>
+                  <div class="flex flex-wrap gap-2 border-t border-border pt-3">
+                    @if (!row.chainRegistered) {
+                      <ui-button variant="outline" size="sm" icon="network" (btnClick)="requestRegisterElection(row)">
+                        Registrar en cadena
+                      </ui-button>
+                    }
+                    @if (row.state === 0) {
+                      <ui-button variant="primary" size="sm" icon="power" (btnClick)="requestElectionState(row, 1)">
+                        Abrir elección
+                      </ui-button>
+                    }
+                    @if (row.state === 1) {
+                      <ui-button variant="warning" size="sm" icon="lock" (btnClick)="requestElectionState(row, 2)">
+                        Cerrar elección
+                      </ui-button>
+                    }
+                  </div>
+                </div>
+              </ng-template>
+            </ui-table>
+          } @else {
+            <ui-empty-state
+              type="empty"
+              icon="building-2"
+              title="Aún no hay elecciones registradas"
+              message="Crea la primera elección con sus datos de demostración. Después podrás agregar cédulas, listas y usuarios."
+              actionLabel="Crear primera elección"
+              actionIcon="plus"
+              (actionClick)="openForm('election')"
+            />
+          }
+        </section>
+      }
+
+      <!-- ── Cédulas y listas ──────────────────────────────────────── -->
+      @case ('cedulas') {
+        @if (selectedElection(); as election) {
+          <section class="space-y-4" aria-labelledby="admin-ballots-title">
+            <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 id="admin-ballots-title" class="text-lg font-bold text-foreground">Cédulas y listas</h2>
+                  <ui-badge [label]="selectedStateLabel()" [variant]="selectedState() === 1 ? 'success' : selectedState() === 0 ? 'warning' : 'neutral'" />
+                  <ui-badge [label]="election.chainRegistered ? 'Elección registrada en cadena' : 'Elección pendiente de registro'" [variant]="election.chainRegistered ? 'success' : 'warning'" />
+                </div>
+                <p class="mt-1 text-sm text-muted-foreground">{{ election.name }}</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                @if (!election.chainRegistered) {
+                  <ui-button variant="outline" icon="network" (btnClick)="requestRegisterElection(election)">
+                    Registrar elección en cadena
+                  </ui-button>
+                }
+                <ui-button variant="primary" icon="plus" (btnClick)="openForm('ballot')">
+                  Nueva cédula
+                </ui-button>
+              </div>
+            </div>
+
+            <div class="grid items-start gap-6 lg:grid-cols-12">
+              <div class="min-w-0 lg:col-span-4">
+                <div class="rounded-card border border-border bg-surface p-4 shadow-xs sm:p-5">
+                  <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-sm font-bold text-foreground">Cédulas de la elección</h3>
+                    <ui-badge [label]="election.ballots.length + ' cédulas'" variant="neutral" />
+                  </div>
+                  @if (election.ballots.length > 0) {
+                    <div class="mt-4 space-y-2.5">
+                      @for (ballot of election.ballots; track ballot.id) {
+                        <button
+                          type="button"
+                          class="w-full rounded-ui border p-3.5 text-left transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                          [class.border-primary]="selectedBallot()?.id === ballot.id"
+                          [class.bg-primary-soft]="selectedBallot()?.id === ballot.id"
+                          [class.border-border]="selectedBallot()?.id !== ballot.id"
+                          [class.bg-surface]="selectedBallot()?.id !== ballot.id"
+                          [class.hover:bg-surface-subtle]="selectedBallot()?.id !== ballot.id"
+                          [attr.aria-pressed]="selectedBallot()?.id === ballot.id"
+                          (click)="selectBallot(ballot)"
+                        >
+                          <div class="flex items-start gap-3">
+                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ui border border-border bg-surface text-primary">
+                              <ui-icon name="list-ordered" svgClass="h-4 w-4" />
+                            </span>
+                            <span class="min-w-0 flex-1">
+                              <span class="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">{{ kindLabel(ballot.kind) }}</span>
+                              <span class="mt-0.5 block text-sm font-bold text-foreground">{{ ballot.title }}</span>
+                              <span class="mt-1 flex flex-wrap items-center gap-1.5">
+                                <ui-badge [label]="ballot.options.length + ' listas'" variant="neutral" />
+                                <ui-badge [label]="ballot.chainRegistered ? 'En cadena' : 'Sin registrar'" [variant]="ballot.chainRegistered ? 'success' : 'warning'" />
+                              </span>
+                            </span>
+                          </div>
+                        </button>
+                      }
+                    </div>
+                  } @else {
+                    <div class="mt-4">
+                      <ui-empty-state
+                        icon="list"
+                        title="Sin cédulas"
+                        message="Agrega la primera cédula de esta elección."
+                        actionLabel="Crear cédula"
+                        actionIcon="plus"
+                        (actionClick)="openForm('ballot')"
+                      />
+                    </div>
+                  }
+                  <p class="mt-4 text-xs leading-relaxed text-muted-foreground">
+                    Cada cédula tiene su propio conjunto de listas. El voto en blanco no es una lista registrada:
+                    se representa con <code class="rounded bg-muted px-1 py-0.5 font-mono text-foreground">bytes32(0)</code>.
+                  </p>
+                </div>
+              </div>
+
+              <div class="min-w-0 lg:col-span-8">
+                @if (selectedBallot(); as ballot) {
+                  <div class="rounded-card border border-border bg-surface p-4 shadow-xs sm:p-5">
+                    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div class="min-w-0">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-primary">{{ kindLabel(ballot.kind) }}</p>
+                        <h3 class="mt-0.5 text-lg font-bold text-foreground">{{ ballot.title }}</h3>
+                        <p class="mt-1 text-sm text-muted-foreground">{{ ballot.description }}</p>
+                      </div>
+                      <div class="flex flex-wrap gap-2">
+                        @if (!ballot.chainRegistered) {
+                          <ui-button variant="outline" size="sm" icon="network" (btnClick)="requestRegisterBallot(election, ballot)">
+                            Registrar cédula
+                          </ui-button>
+                        }
+                        <ui-button variant="primary" size="sm" icon="plus" (btnClick)="openForm('option')">
+                          Agregar lista
+                        </ui-button>
+                      </div>
+                    </div>
+
+                    <div class="mt-4">
+                      @if (optionRows().length > 0) {
+                        <ui-table
+                          [columns]="optionColumns"
+                          [data]="optionRows()"
+                          [paginate]="false"
+                          emptyIcon="list-ordered"
+                          emptyTitle="Sin listas"
+                          emptyMessage="Agrega la primera lista u opción a esta cédula."
+                        >
+                          <ng-template uiTableCell="number" let-row>
+                            <span class="font-mono font-bold text-foreground">{{ row.number }}</span>
+                          </ng-template>
+                          <ng-template uiTableCell="name" let-row>
+                            <div class="min-w-0">
+                              <p class="text-sm font-bold text-foreground">{{ row.name }}</p>
+                              @if (row.description) {
+                                <p class="mt-0.5 text-xs text-muted-foreground">{{ row.description }}</p>
+                              }
+                            </div>
+                          </ng-template>
+                          <ng-template uiTableCell="candidateName" let-row>
+                            <span class="text-xs text-foreground">{{ row.candidateName || '—' }}</span>
+                          </ng-template>
+                          <ng-template uiTableCell="chainRegistered" let-row>
+                            <ui-badge [label]="optionChainLabel(row)" [variant]="row.chainRegistered ? 'success' : 'warning'" />
+                          </ng-template>
+                          <ng-template uiTableCell="actions" let-row>
+                            @if (!row.chainRegistered) {
+                              <ui-button variant="outline" size="sm" icon="network" (btnClick)="requestRegisterOption(election, ballot, row)">
+                                Registrar
+                              </ui-button>
+                            } @else {
+                              <span class="text-xs font-semibold text-success">Registrada</span>
+                            }
+                          </ng-template>
+
+                          <ng-template uiTableMobileCard let-row>
+                            <div class="space-y-2 p-4">
+                              <div class="flex items-start justify-between gap-2">
+                                <div>
+                                  <p class="text-xs font-semibold text-muted-foreground">Lista N.° {{ row.number }}</p>
+                                  <p class="text-sm font-bold text-foreground">{{ row.name }}</p>
+                                  <p class="mt-0.5 text-xs text-muted-foreground">{{ row.candidateName || 'Candidato/a no indicado' }}</p>
+                                </div>
+                                <ui-badge [label]="row.chainRegistered ? 'En cadena' : 'Sin registrar'" [variant]="row.chainRegistered ? 'success' : 'warning'" />
+                              </div>
+                              @if (row.description) {
+                                <p class="text-xs text-muted-foreground">{{ row.description }}</p>
+                              }
+                              @if (!row.chainRegistered) {
+                                <ui-button variant="outline" size="sm" icon="network" (btnClick)="requestRegisterOption(election, ballot, row)">
+                                  Registrar en cadena
+                                </ui-button>
+                              }
+                            </div>
+                          </ng-template>
+                        </ui-table>
+                      } @else {
+                        <ui-empty-state
+                          icon="list-ordered"
+                          title="Esta cédula aún no tiene listas"
+                          message="Agrega las listas u opciones que competirán en esta cédula. Los candidatos son ficticios."
+                          actionLabel="Agregar primera lista"
+                          actionIcon="plus"
+                          (actionClick)="openForm('option')"
+                        />
+                      }
+                    </div>
+                  </div>
+                } @else {
+                  <div class="rounded-card border border-dashed border-border bg-surface p-6">
+                    <ui-empty-state
+                      icon="list"
+                      title="Selecciona o crea una cédula"
+                      message="Las listas y opciones se gestionan dentro de cada cédula."
+                    />
+                  </div>
+                }
+              </div>
+            </div>
+          </section>
+        } @else {
+          <ui-empty-state
+            type="empty"
+            icon="building-2"
+            title="Primero crea una elección"
+            message="No hay elecciones registradas. Crea una en la pestaña Elecciones para configurar sus cédulas."
+            actionLabel="Ir a Elecciones"
+            actionIcon="arrow-left"
+            (actionClick)="onTabChange('elecciones')"
+          />
+        }
+      }
+
+      <!-- ── Padrón y credenciales ─────────────────────────────────── -->
+      @case ('padron') {
+        @if (selectedElection(); as election) {
+          <section class="space-y-4" aria-labelledby="admin-registry-title">
+            <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h2 id="admin-registry-title" class="text-lg font-bold text-foreground">Padrón y credenciales SBT</h2>
+                  <ui-badge [label]="selectedStateLabel()" [variant]="selectedState() === 1 ? 'success' : selectedState() === 0 ? 'warning' : 'neutral'" />
+                  <ui-badge [label]="voters().length + ' colegiados de prueba'" variant="neutral" />
+                </div>
+                <p class="mt-1 max-w-3xl text-sm text-muted-foreground">
+                  {{ election.name }}. La habilitación y la credencial se consultan al contrato para la billetera
+                  vinculada de cada colegiado. Emitir o revocar nunca elimina votos ya registrados.
+                </p>
+              </div>
+              <ui-button variant="outline" icon="refresh-cw" [loading]="registryLoading()" (btnClick)="refreshRegistry()">
+                Releer estados on-chain
+              </ui-button>
+            </div>
+
+            @if (voters().length === 0) {
+              <ui-empty-state
+                type="empty"
+                icon="users"
+                title="Sin colegiados de prueba"
+                message="Crea usuarios con rol VOTANTE en la pestaña Usuarios para gestionar su padrón y credencial."
+                actionLabel="Ir a Usuarios"
+                actionIcon="arrow-left"
+                (actionClick)="onTabChange('usuarios')"
+              />
+            } @else {
+              <ui-table
+                [columns]="registryColumns"
+                [data]="registryRows()"
+                [isLoading]="registryLoading()"
+                [paginate]="true"
+                [pageSize]="8"
+                [pageSizeOptions]="[8, 16, 32]"
+                emptyIcon="users"
+                emptyTitle="Sin colegiados"
+                emptyMessage="No hay usuarios VOTANTE para mostrar."
+              >
+                <ng-template uiTableCell="fullName" let-row>
+                  <div class="min-w-0">
+                    <p class="text-sm font-bold text-foreground">{{ row.fullName }}</p>
+                    <p class="mt-0.5 text-xs text-muted-foreground">{{ row.email }}</p>
+                    <p class="mt-0.5 text-xs text-muted-foreground">
+                      {{ row.cipCode || 'Sin código CIP' }} · {{ row.region || 'Sin región' }} · {{ row.chapter || 'Sin capítulo' }}
+                    </p>
+                  </div>
+                </ng-template>
+                <ng-template uiTableCell="walletAddress" let-row>
+                  @if (row.walletAddress) {
+                    <div class="flex items-center gap-1.5">
+                      <code class="font-mono text-xs font-semibold text-foreground" [title]="row.walletAddress">{{ short(row.walletAddress, 8, 6) }}</code>
+                      <ui-copy-button
+                        [value]="row.walletAddress"
+                        label="Copiar billetera"
+                        ariaLabel="Copiar billetera vinculada del colegiado"
+                        variant="ghost"
+                        size="icon-sm"
+                      />
+                    </div>
+                  } @else {
+                    <ui-badge label="Sin billetera vinculada" variant="neutral" />
+                  }
+                </ng-template>
+                <ng-template uiTableCell="eligibilityLabel" let-row>
+                  <ui-badge [label]="row.eligibilityLabel" [variant]="row.eligibilityVariant" />
+                </ng-template>
+                <ng-template uiTableCell="credentialLabel" let-row>
+                  <ui-badge [label]="row.credentialLabel" [variant]="row.credentialVariant" />
+                </ng-template>
+                <ng-template uiTableCell="actions" let-row>
+                  @if (!row.inRoll) {
+                    <div class="flex justify-end">
+                      <ui-button variant="outline" size="sm" icon="user-plus" [disabled]="registryLoading() || rollBusy()" (btnClick)="requestAddToRoll(row)">
+                        Incluir en padrón
+                      </ui-button>
+                    </div>
+                  } @else {
+                    <div class="flex flex-wrap justify-end gap-2">
+                      @if (!row.registered) {
+                        <ui-button variant="outline" size="sm" icon="user-check" [disabled]="registryLoading() || selectedState() !== 0" (btnClick)="requestRegisterVoter(row)">
+                          Registrar padrón on-chain
+                        </ui-button>
+                      }
+                      @if (row.rollCredentialStatus === 'PENDIENTE' || row.rollCredentialStatus === 'REVOCACION_PENDIENTE') {
+                        <span class="text-xs font-medium text-warning">Operación pendiente de verificación</span>
+                      } @else if (!row.credentialValid) {
+                        <ui-button variant="primary" size="sm" icon="shield-check" [disabled]="registryLoading() || !row.registered || !row.walletAddress || selectedState() !== 0" (btnClick)="requestIssueCredential(row)">
+                          Emitir SBT
+                        </ui-button>
+                      } @else {
+                        <ui-button variant="outline" size="sm" icon="shield-alert" [disabled]="registryLoading()" (btnClick)="requestRevokeCredential(row)">
+                          Revocar SBT
+                        </ui-button>
+                      }
+                    </div>
+                  }
+                </ng-template>
+
+                <ng-template uiTableMobileCard let-row>
+                  <div class="space-y-3 p-4">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <p class="text-sm font-bold text-foreground">{{ row.fullName }}</p>
+                        <p class="text-xs text-muted-foreground">{{ row.email }}</p>
+                        <p class="mt-0.5 text-xs text-muted-foreground">{{ row.cipCode || 'Sin CIP' }} · {{ row.region || 'Sin región' }}</p>
+                      </div>
+                      <div class="flex flex-wrap gap-1.5">
+                        <ui-badge [label]="row.eligibilityLabel" [variant]="row.eligibilityVariant" />
+                        <ui-badge [label]="row.credentialLabel" [variant]="row.credentialVariant" />
+                      </div>
+                    </div>
+                    @if (row.walletAddress) {
+                      <div class="flex flex-wrap items-center gap-1.5 rounded-ui border border-border bg-surface-subtle px-2.5 py-2">
+                        <code class="min-w-0 break-all font-mono text-xs font-semibold text-foreground">{{ short(row.walletAddress, 12, 8) }}</code>
+                        <ui-copy-button
+                          [value]="row.walletAddress"
+                          label="Copiar billetera"
+                          ariaLabel="Copiar billetera vinculada del colegiado"
+                          variant="ghost"
+                          size="icon-sm"
+                        />
+                      </div>
+                    }
+                    @if (!row.inRoll) {
+                      <div class="flex flex-wrap gap-2 border-t border-border pt-3">
+                        <ui-button variant="outline" size="sm" icon="user-plus" [disabled]="registryLoading() || rollBusy()" (btnClick)="requestAddToRoll(row)">
+                          Incluir en padrón
+                        </ui-button>
+                      </div>
+                    } @else {
+                      <div class="flex flex-wrap gap-2 border-t border-border pt-3">
+                        @if (!row.registered) {
+                          <ui-button variant="outline" size="sm" icon="user-check" [disabled]="registryLoading() || selectedState() !== 0" (btnClick)="requestRegisterVoter(row)">
+                            Registrar padrón on-chain
+                          </ui-button>
+                        }
+                        @if (row.rollCredentialStatus === 'PENDIENTE' || row.rollCredentialStatus === 'REVOCACION_PENDIENTE') {
+                          <span class="text-xs font-medium text-warning">Operación pendiente de verificación</span>
+                        } @else if (!row.credentialValid) {
+                          <ui-button variant="primary" size="sm" icon="shield-check" [disabled]="registryLoading() || !row.registered || !row.walletAddress || selectedState() !== 0" (btnClick)="requestIssueCredential(row)">
+                            Emitir SBT
+                          </ui-button>
+                        } @else {
+                          <ui-button variant="outline" size="sm" icon="shield-alert" [disabled]="registryLoading()" (btnClick)="requestRevokeCredential(row)">
+                            Revocar SBT
+                          </ui-button>
+                        }
+                      </div>
+                    }
+                    @if (!row.walletAddress) {
+                      <p class="text-xs text-muted-foreground">Sin billetera vinculada: el colegiado debe vincular una desde su panel antes de emitir la credencial.</p>
+                    }
+                  </div>
+                </ng-template>
+              </ui-table>
+            }
+
+            <ui-alert
+              tone="warning"
+              icon="alert-triangle"
+              title="La cadena no confía en el rol que muestra la interfaz"
+              message="Aunque la UI oculte botones, el contrato solo acepta las operaciones si la billetera conectada tiene el rol autorizado. Un intento no autorizado revierte y no modifica el estado."
+            />
+          </section>
+        } @else {
+          <ui-empty-state
+            type="empty"
+            icon="building-2"
+            title="Primero crea una elección"
+            message="El padrón y las credenciales se gestionan por elección."
+            actionLabel="Ir a Elecciones"
+            actionIcon="arrow-left"
+            (actionClick)="onTabChange('elecciones')"
+          />
+        }
+      }
+
+      <!-- ── Usuarios ──────────────────────────────────────────────── -->
+      @case ('usuarios') {
+        <section class="space-y-4" aria-labelledby="admin-users-title">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 id="admin-users-title" class="text-lg font-bold text-foreground">Usuarios y colegiados de prueba</h2>
+              <p class="mt-1 max-w-3xl text-sm text-muted-foreground">
+                Cuentas reales en PostgreSQL con contraseña hasheada por FastAPI. Los datos personales son ficticios;
+                no se usan DNI ni colegiados reales.
+              </p>
+            </div>
+            <ui-button variant="primary" icon="user-plus" (btnClick)="openForm('user')">
+              Nuevo usuario
+            </ui-button>
+          </div>
+
+          @if (users().length > 0) {
+            <ui-table
+              [columns]="userColumns"
+              [data]="users()"
+              [paginate]="true"
+              [pageSize]="8"
+              [pageSizeOptions]="[8, 16, 32]"
+              emptyIcon="users"
+              emptyTitle="Sin usuarios"
+              emptyMessage="Crea el primer usuario de prueba."
+            >
+              <ng-template uiTableCell="fullName" let-row>
+                <p class="text-sm font-bold text-foreground">{{ row.fullName }}</p>
+                <p class="mt-0.5 text-xs text-muted-foreground">{{ row.active ? 'Cuenta activa' : 'Cuenta inactiva' }}</p>
+              </ng-template>
+              <ng-template uiTableCell="role" let-row>
+                <ui-badge [label]="roleText(row.role)" [variant]="roleVariant(row.role)" />
+              </ng-template>
+              <ng-template uiTableCell="cipCode" let-row>
+                <span class="text-xs text-foreground">{{ row.cipCode || 'Sin CIP' }}</span>
+                <span class="mt-0.5 block text-xs text-muted-foreground">{{ row.region || 'Sin región' }} · {{ row.chapter || 'Sin capítulo' }}</span>
+              </ng-template>
+              <ng-template uiTableCell="walletAddress" let-row>
+                @if (row.walletAddress) {
+                  <code class="font-mono text-xs font-semibold text-foreground" [title]="row.walletAddress">{{ short(row.walletAddress, 8, 6) }}</code>
+                } @else {
+                  <span class="text-xs text-muted-foreground">Sin billetera</span>
+                }
+              </ng-template>
+
+              <ng-template uiTableMobileCard let-row>
+                <div class="space-y-2 p-4">
+                  <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <p class="text-sm font-bold text-foreground">{{ row.fullName }}</p>
+                      <p class="text-xs text-muted-foreground">{{ row.email }}</p>
+                    </div>
+                    <ui-badge [label]="roleText(row.role)" [variant]="roleVariant(row.role)" />
+                  </div>
+                  <p class="text-xs text-muted-foreground">
+                    {{ row.cipCode || 'Sin CIP' }} · {{ row.region || 'Sin región' }} · {{ row.chapter || 'Sin capítulo' }}
+                  </p>
+                  @if (row.walletAddress) {
+                    <p class="break-all font-mono text-xs text-foreground">{{ short(row.walletAddress, 14, 8) }}</p>
+                  }
+                </div>
+              </ng-template>
+            </ui-table>
+          } @else {
+            <ui-empty-state
+              type="empty"
+              icon="users"
+              title="Aún no hay usuarios registrados"
+              message="Crea cuentas de prueba con roles VOTANTE, ADMIN_ELECTORAL o PERSONERO/AUDITOR."
+              actionLabel="Crear primer usuario"
+              actionIcon="user-plus"
+              (actionClick)="openForm('user')"
+            />
+          }
+        </section>
+      }
+    }
+  }
+</div>
+
+<!-- ── Modal de acción de cadena ───────────────────────────────────── -->
+<ui-modal
+  [isOpen]="actionModalOpen()"
+  [title]="pendingAction()?.title ?? 'Acción de cadena'"
+  [subtitle]="pendingAction()?.summary ?? ''"
+  icon="shield-check"
+  maxWidth="lg"
+  [closeDisabled]="actionModalBusy()"
+  (closeModal)="closeActionModal()"
+>
+  @if (liveActionOp(); as op) {
+    <voto-tx-status [operation]="op" heading="Progreso de la operación" />
+  } @else if (pendingAction(); as action) {
+    <div class="space-y-4">
+      <p class="text-sm leading-relaxed text-foreground">{{ action.detail }}</p>
+      <ui-alert tone="warning" icon="alert-triangle" title="Firma con billetera autorizada" [message]="action.warning" />
+      <div class="flex flex-wrap items-center justify-between gap-2 rounded-ui border border-border bg-surface-subtle px-3.5 py-3 text-xs">
+        <span class="font-semibold text-muted-foreground">Cuenta que firmará</span>
+        <span class="font-mono font-semibold text-foreground">{{ short(wallet.account(), 10, 8) }}</span>
+        <span class="font-semibold text-muted-foreground">{{ runtime.chain().chainName }}</span>
+      </div>
+    </div>
+  }
+  <div modal-footer class="w-full">
+    @if (liveActionOp(); as op) {
+      @if (op.phase === 'failed' || op.phase === 'rejected') {
+        <ui-button variant="outline" (btnClick)="closeActionModal()">Cerrar</ui-button>
+        <ui-button variant="primary" icon="refresh-cw" [loading]="actionBusy()" (btnClick)="runAction()">
+          Reintentar firma
+        </ui-button>
+      } @else if (op.phase === 'confirmed') {
+        <span class="text-xs font-semibold text-success">Operación confirmada en cadena.</span>
+      } @else {
+        <span class="text-xs font-semibold text-muted-foreground">No cierres esta ventana mientras la transacción está en curso.</span>
+      }
+    } @else if (actionBusy()) {
+      <ui-button variant="outline" [disabled]="true">Procesando…</ui-button>
+    } @else {
+      <ui-button variant="outline" (btnClick)="closeActionModal()">Cancelar</ui-button>
+      <ui-button
+        [variant]="pendingAction()?.variant ?? 'primary'"
+        icon="fingerprint"
+        [loading]="actionBusy()"
+        (btnClick)="runAction()"
+      >
+        {{ pendingAction()?.confirmText ?? 'Firmar' }}
+      </ui-button>
+    }
+  </div>
+</ui-modal>
+
+<!-- ── Modal de creación ───────────────────────────────────────────── -->
+<ui-modal
+  [isOpen]="formModalOpen()"
+  [title]="formTitle()"
+  [subtitle]="formSubtitle()"
+  icon="plus-circle"
+  maxWidth="lg"
+  [closeDisabled]="formSubmitting()"
+  (closeModal)="closeForm()"
+>
+  <form class="space-y-5" [formGroup]="activeForm()" (ngSubmit)="submitCurrentForm()" novalidate>
+    @if (formError()) {
+      <ui-alert tone="danger" icon="alert-circle" title="No se pudo guardar" [message]="formError() ?? ''" />
+    }
+
+    @switch (formKind()) {
+      @case ('election') {
+        <ui-form-grid [columns]="1" gap="md">
+          <ui-form-field label="Nombre de la elección" [required]="true" [error]="formErrorFor(electionForm, 'name')">
+            <ui-input formControlName="name" placeholder="Ej. Elección General CIP 2026" [autofocus]="true" />
+          </ui-form-field>
+          <ui-form-field label="Descripción" [required]="true" [error]="formErrorFor(electionForm, 'description')">
+            <ui-input formControlName="description" placeholder="Propósito y alcance de la convocatoria" />
+          </ui-form-field>
+          <ui-form-field label="Ámbito o jurisdicción" [required]="true" [error]="formErrorFor(electionForm, 'jurisdiction')">
+            <ui-input formControlName="jurisdiction" placeholder="Nacional — Perú" />
+          </ui-form-field>
+          <ui-form-grid [columns]="2" gap="md">
+            <ui-form-field label="Inicio (opcional)" hint="Formato ISO: 2026-12-19T13:00" [error]="formErrorFor(electionForm, 'startsAt')">
+              <ui-input formControlName="startsAt" placeholder="2026-12-19T13:00" />
+            </ui-form-field>
+            <ui-form-field label="Fin (opcional)" hint="Debe ser posterior al inicio." [error]="formErrorFor(electionForm, 'endsAt')">
+              <ui-input formControlName="endsAt" placeholder="2026-12-20T01:00" />
+            </ui-form-field>
+          </ui-form-grid>
+        </ui-form-grid>
+        <p class="text-xs leading-relaxed text-muted-foreground">
+          Se guarda en PostgreSQL con un UUID público. El estado inicial en cadena es <strong>Preparación</strong>;
+          luego podrás registrarla y abrirla con la billetera autorizada.
+        </p>
+      }
+
+      @case ('ballot') {
+        <ui-form-grid [columns]="1" gap="md">
+          <ui-form-field label="Tipo de cédula" [required]="true" [error]="formErrorFor(ballotForm, 'kind')">
+            <ui-choice-group formControlName="kind" [options]="kindOptions" [columns]="1" />
+          </ui-form-field>
+          <ui-form-field label="Título de la cédula" [required]="true" [error]="formErrorFor(ballotForm, 'title')">
+            <ui-input formControlName="title" placeholder="Ej. Consejo Nacional" [autofocus]="true" />
+          </ui-form-field>
+          <ui-form-field label="Descripción" [required]="true" [error]="formErrorFor(ballotForm, 'description')">
+            <ui-input formControlName="description" placeholder="Qué elige el votante en esta cédula" />
+          </ui-form-field>
+          <ui-form-field
+            label="Código de jurisdicción (backend)"
+            hint="Nacional: déjalo vacío. Departamental/Capítulo: código de la jurisdicción (ej. LIMA o LIMA_CENTRO)."
+            [error]="formErrorFor(ballotForm, 'jurisdictionCode')"
+          >
+            <ui-input formControlName="jurisdictionCode" placeholder="Ej. LIMA_CENTRO" />
+          </ui-form-field>
+        </ui-form-grid>
+      }
+
+      @case ('option') {
+        <ui-form-grid [columns]="2" gap="md">
+          <ui-form-field label="Número de lista" [required]="true" [error]="formErrorFor(optionForm, 'number')">
+            <ui-input formControlName="number" type="number" inputMode="numeric" placeholder="1" />
+          </ui-form-field>
+          <ui-form-field label="Nombre de la lista" [required]="true" [error]="formErrorFor(optionForm, 'name')">
+            <ui-input formControlName="name" placeholder="Ej. Renovación profesional" [autofocus]="true" />
+          </ui-form-field>
+          <ui-form-field label="Candidato/a (ficticio)" [error]="formErrorFor(optionForm, 'candidateName')">
+            <ui-input formControlName="candidateName" placeholder="Ej. Ing. Ana Torres (ficticia)" />
+          </ui-form-field>
+          <ui-form-field label="Descripción breve" [error]="formErrorFor(optionForm, 'description')">
+            <ui-input formControlName="description" placeholder="Propuesta o lema de la lista" />
+          </ui-form-field>
+        </ui-form-grid>
+        <p class="text-xs leading-relaxed text-muted-foreground">
+          Las listas y candidatos son ficticios. El voto en blanco se agrega automáticamente en la cédula digital y
+          no requiere una lista registrada.
+        </p>
+      }
+
+      @case ('user') {
+        <ui-form-grid [columns]="1" gap="md">
+          <ui-form-field label="Nombre completo" [required]="true" [error]="formErrorFor(userForm, 'fullName')">
+            <ui-input formControlName="fullName" placeholder="Ej. Marco Antonio Quispe Rojas" [autofocus]="true" />
+          </ui-form-field>
+          <ui-form-grid [columns]="2" gap="md">
+            <ui-form-field label="Correo" [required]="true" [error]="formErrorFor(userForm, 'email')">
+              <ui-input formControlName="email" type="email" autocomplete="off" placeholder="nombre@demo.pe" />
+            </ui-form-field>
+            <ui-form-field label="Contraseña inicial" [required]="true" [error]="formErrorFor(userForm, 'password')">
+              <ui-input formControlName="password" type="password" autocomplete="new-password" placeholder="Mínimo 8 caracteres" />
+            </ui-form-field>
+          </ui-form-grid>
+          <ui-form-field label="Rol electoral" [required]="true" [error]="formErrorFor(userForm, 'role')">
+            <ui-radio-group formControlName="role" [options]="roleOptions" orientation="vertical" />
+          </ui-form-field>
+          <div class="rounded-ui border border-border bg-surface-subtle p-4">
+            <p class="text-xs font-bold text-foreground">Datos de colegiado de prueba (opcionales)</p>
+            <p class="mt-0.5 text-xs text-muted-foreground">No uses DNI ni datos personales reales.</p>
+            <div class="mt-3">
+              <ui-form-grid [columns]="2" gap="md">
+                <ui-form-field label="DNI ficticio" [error]="formErrorFor(userForm, 'documentId')">
+                  <ui-input formControlName="documentId" placeholder="Ej. 00000001" />
+                </ui-form-field>
+                <ui-form-field label="Código CIP ficticio" [error]="formErrorFor(userForm, 'cipCode')">
+                  <ui-input formControlName="cipCode" placeholder="Ej. CIP-DEMO-0001" />
+                </ui-form-field>
+                <ui-form-field label="Código de departamento" hint="Código de jurisdicción del backend (ej. LIMA, AREQUIPA)." [error]="formErrorFor(userForm, 'region')">
+                  <ui-input formControlName="region" placeholder="LIMA" />
+                </ui-form-field>
+                <ui-form-field label="Código de capítulo" hint="Código de jurisdicción del backend (ej. LIMA_CENTRO)." [error]="formErrorFor(userForm, 'chapter')">
+                  <ui-input formControlName="chapter" placeholder="LIMA_CENTRO" />
+                </ui-form-field>
+              </ui-form-grid>
+            </div>
+          </div>
+        </ui-form-grid>
+        <p class="text-xs leading-relaxed text-muted-foreground">
+          La contraseña se envía a FastAPI para ser hasheada y no se guarda en el frontend ni en la cadena. La
+          billetera se vincula después desde la sesión del usuario con firma de desafío.
+        </p>
+      }
+    }
+  </form>
+
+  <div modal-footer class="w-full">
+    <ui-button variant="outline" [disabled]="formSubmitting()" (btnClick)="closeForm()">Cancelar</ui-button>
+    <ui-button variant="primary" icon="check" [loading]="formSubmitting()" (btnClick)="submitCurrentForm()">
+      Guardar en PostgreSQL
+    </ui-button>
+  </div>
+</ui-modal>

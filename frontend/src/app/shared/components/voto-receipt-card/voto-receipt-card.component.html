@@ -1,0 +1,117 @@
+<article class="overflow-hidden rounded-card border border-border bg-surface shadow-sm" aria-labelledby="receipt-title">
+  <header class="relative overflow-hidden border-b border-success-border bg-success-soft p-5 sm:p-6">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div class="flex items-start gap-3">
+        <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-card border border-success-border bg-surface text-success shadow-xs">
+          <ui-icon name="shield-check" svgClass="h-6 w-6" />
+        </span>
+        <div class="min-w-0">
+          <p class="text-xs font-bold uppercase tracking-[0.16em] text-success">Comprobante electoral verificable</p>
+          <h2 id="receipt-title" class="mt-1 text-xl font-bold leading-tight text-foreground sm:text-2xl">
+            Voto confirmado en cadena
+          </h2>
+          <p class="mt-1 text-sm text-muted-foreground">
+            Evidencia de inclusión verificada en el contrato y en el recibo de la transacción.
+          </p>
+        </div>
+      </div>
+      <ui-badge label="Confirmado · status 1" variant="success" icon="check-circle" size="md" />
+    </div>
+  </header>
+
+  <div class="space-y-6 p-5 sm:p-6">
+    <ui-alert
+      tone="warning"
+      icon="eye"
+      title="Tu voto no es anónimo en esta versión"
+      message="Una transacción EVM convencional expone públicamente la billetera emisora y puede correlacionarse con la opción registrada. Este comprobante muestra tu selección como evidencia verificable, no como un secreto. Compártelo solo si aceptas revelar tu voto."
+    />
+
+    <section aria-labelledby="receipt-evidence-title">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="receipt-evidence-title" class="text-sm font-bold text-foreground">Hash y evidencia de inclusión</h3>
+        <div class="flex flex-wrap items-center gap-2">
+          <ui-copy-button
+            [value]="receipt().txHash"
+            label="Copiar hash de transacción"
+            copiedLabel="Hash copiado"
+            variant="outline"
+            size="sm"
+          />
+          @if (explorerTxUrl(); as url) {
+            <a
+              [href]="url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex min-h-11 items-center gap-1.5 rounded-ui border border-border bg-surface px-3 text-xs font-semibold text-primary transition-colors hover:bg-muted"
+            >
+              Ver en explorador
+              <ui-icon name="external-link" svgClass="h-3.5 w-3.5" />
+            </a>
+          }
+        </div>
+      </div>
+
+      <div class="mt-3 rounded-ui border border-border bg-surface-subtle p-4">
+        <p class="text-xs font-semibold text-muted-foreground">Hash de transacción (txHash)</p>
+        <p class="mt-1 break-all font-mono text-sm font-semibold text-foreground">{{ receipt().txHash }}</p>
+        <dl class="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-3">
+          <div>
+            <dt class="text-xs font-semibold text-muted-foreground">Bloque</dt>
+            <dd class="mt-0.5 text-sm font-bold text-foreground">#{{ receipt().blockNumber }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs font-semibold text-muted-foreground">logIndex</dt>
+            <dd class="mt-0.5 text-sm font-bold text-foreground">{{ receipt().logIndex }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs font-semibold text-muted-foreground">Bloque hash</dt>
+            <dd class="mt-0.5 break-all font-mono text-xs font-semibold text-foreground">{{ shortHash(receipt().blockHash, 12, 8) }}</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+
+    <section aria-labelledby="receipt-detail-title">
+      <h3 id="receipt-detail-title" class="text-sm font-bold text-foreground">Detalle registrado</h3>
+      <div class="mt-3 rounded-ui border border-border bg-surface p-4 sm:p-5">
+        <ui-description-list [items]="evidenceItems()" [columns]="2" />
+      </div>
+      <div class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
+        <span class="inline-flex items-center gap-1.5">
+          <ui-icon name="check-circle" svgClass="h-4 w-4 text-success" />
+          Recibo minado con status 1
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <ui-icon name="check-circle" svgClass="h-4 w-4 text-success" />
+          Evento VoteCast verificado en el logIndex {{ receipt().logIndex }}
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <ui-icon name="check-circle" svgClass="h-4 w-4 text-success" />
+          hasVoted = true consultado en el contrato
+        </span>
+      </div>
+    </section>
+
+    <div class="flex flex-wrap items-center gap-2 border-t border-border pt-5">
+      <a
+        routerLink="/app/votante"
+        class="inline-flex min-h-11 items-center gap-2 rounded-ui bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
+      >
+        <ui-icon name="arrow-left" svgClass="h-4 w-4" />
+        Volver al panel del votante
+      </a>
+      @if (explorerAddressUrl(); as url) {
+        <a
+          [href]="url"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex min-h-11 items-center gap-1.5 rounded-ui px-3 text-xs font-semibold text-primary hover:underline"
+        >
+          Ver billetera en explorador
+          <ui-icon name="external-link" svgClass="h-3.5 w-3.5" />
+        </a>
+      }
+    </div>
+  </div>
+</article>

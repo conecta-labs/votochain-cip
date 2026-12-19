@@ -1,0 +1,200 @@
+<div class="min-h-screen bg-canvas text-foreground lg:grid lg:grid-cols-12">
+  <!-- Panel institucional -->
+  <aside class="relative hidden overflow-hidden bg-secondary p-10 text-on-navy lg:col-span-5 lg:flex lg:flex-col lg:justify-between xl:col-span-6 xl:p-14">
+    <div class="vc-hero-glow absolute inset-0" aria-hidden="true"></div>
+    <div class="vc-grid-pattern absolute inset-0 opacity-60" aria-hidden="true"></div>
+
+    <div class="relative">
+      <a routerLink="/" class="inline-flex items-center gap-3" aria-label="Volver al portal de VotoChain CIP">
+        <app-brand-mark [light]="true" [size]="44" />
+        <span class="flex flex-col leading-tight">
+          <span class="text-lg font-bold text-white">VotoChain CIP</span>
+          <span class="text-xs font-semibold uppercase tracking-[0.14em] text-accent">Portal electoral</span>
+        </span>
+      </a>
+
+      <div class="mt-16 max-w-xl xl:mt-24">
+        <span class="inline-flex items-center gap-2 rounded-full border border-on-navy-border bg-white/10 px-3 py-1.5 text-xs font-semibold text-on-navy">
+          <span class="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true"></span>
+          Acceso con rol electoral verificado
+        </span>
+        <h1 class="mt-6 font-display text-4xl font-bold leading-[1.1] tracking-tight text-white xl:text-5xl">
+          Un voto por cédula.<br />
+          Evidencia en cada paso.
+        </h1>
+        <p class="mt-5 max-w-lg text-base leading-relaxed text-on-navy-muted">
+          Ingresa con tu cuenta para consultar tu credencial, conectar tu billetera y emitir tu voto
+          directamente al contrato electoral.
+        </p>
+      </div>
+    </div>
+
+    <div class="relative space-y-3">
+      <div class="flex items-start gap-3 rounded-card border border-on-navy-border bg-white/5 p-4">
+        <ui-icon name="shield-check" svgClass="mt-0.5 h-5 w-5 shrink-0 text-accent" />
+        <div>
+          <p class="text-sm font-semibold text-white">La autorización real vive en backend y contrato</p>
+          <p class="mt-0.5 text-xs leading-relaxed text-on-navy-muted">
+            La interfaz solo muestra u oculta secciones según tu rol; el servidor y el contrato validan cada operación.
+          </p>
+        </div>
+      </div>
+      <div class="flex items-start gap-3 rounded-card border border-on-navy-border bg-white/5 p-4">
+        <ui-icon name="eye" svgClass="mt-0.5 h-5 w-5 shrink-0 text-accent" />
+        <div>
+          <p class="text-sm font-semibold text-white">Transparencia sobre los límites</p>
+          <p class="mt-0.5 text-xs leading-relaxed text-on-navy-muted">
+            Este MVP no ofrece anonimato criptográfico del voto. La cadena puede correlacionar billetera y selección.
+          </p>
+        </div>
+      </div>
+      <p class="pt-2 text-xs text-on-navy-muted">
+        Prototipo académico · Los datos de colegiados y listas son ficticios.
+      </p>
+    </div>
+  </aside>
+
+  <!-- Formulario -->
+  <main class="flex min-h-screen flex-col lg:col-span-7 xl:col-span-6">
+    <header class="flex items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3.5 sm:px-6 lg:hidden">
+      <a routerLink="/" class="flex items-center gap-2.5" aria-label="Volver al portal">
+        <app-brand-mark [size]="34" />
+        <span class="text-sm font-bold text-foreground">VotoChain CIP</span>
+      </a>
+      <a routerLink="/" class="inline-flex min-h-11 items-center gap-1.5 rounded-ui px-2 text-xs font-semibold text-primary hover:bg-primary-soft">
+        <ui-icon name="arrow-left" svgClass="h-4 w-4" />
+        Portal
+      </a>
+    </header>
+
+    <div class="flex flex-1 items-center justify-center px-4 py-10 sm:px-8 lg:py-14">
+      <div class="w-full max-w-md">
+        <div class="mb-6">
+          <div class="flex items-center gap-2">
+            <ui-badge label="Acceso electoral" variant="info" icon="lock" />
+            @if (runtime.isTemporaryDemo()) {
+              <ui-badge label="Entorno demo" variant="warning" />
+            }
+          </div>
+          <h2 class="mt-4 font-display text-3xl font-bold tracking-tight text-foreground">Inicia sesión</h2>
+          <p class="mt-2 text-sm leading-relaxed text-muted-foreground">
+            Usa las credenciales de tu cuenta de colegiado de prueba. La sesión se guarda solo en esta pestaña.
+          </p>
+        </div>
+
+        <div class="mb-5">
+          <app-demo-mode-banner />
+        </div>
+
+        @if (runtime.loadError(); as configError) {
+          <div class="mb-5">
+            <ui-alert tone="warning" icon="alert-triangle" title="Configuración de runtime" [message]="configError" />
+          </div>
+        }
+
+        @if (expiredNotice()) {
+          <div class="mb-5">
+            <ui-alert
+              tone="warning"
+              icon="clock"
+              title="Tu sesión expiró"
+              message="Por seguridad se cerró la sesión. Vuelve a ingresar para continuar."
+            />
+          </div>
+        }
+
+        <form class="space-y-5 rounded-card border border-border bg-surface p-5 shadow-sm sm:p-6" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          @if (errorMessage() && !expiredNotice()) {
+            <ui-alert
+              tone="danger"
+              icon="alert-circle"
+              title="No se pudo iniciar sesión"
+              [message]="errorMessage()"
+            />
+          }
+
+          <ui-form-field label="Correo institucional" [required]="true" [error]="fieldError('email')">
+            <ui-input
+              type="email"
+              formControlName="email"
+              autocomplete="username"
+              placeholder="nombre@cip.pe"
+              [autofocus]="true"
+            />
+          </ui-form-field>
+
+          <ui-form-field label="Contraseña" [required]="true" [error]="fieldError('password')">
+            <ui-input
+              type="password"
+              formControlName="password"
+              autocomplete="current-password"
+              placeholder="Ingresa tu contraseña"
+            />
+          </ui-form-field>
+
+          <ui-button
+            type="submit"
+            variant="primary"
+            size="lg"
+            icon="log-in"
+            [fullWidth]="true"
+            [loading]="loading()"
+            [disabled]="loading()"
+          >
+            {{ loading() ? 'Verificando credenciales…' : 'Ingresar al portal' }}
+          </ui-button>
+
+          <p class="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+            <ui-icon name="info" svgClass="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              El inicio de sesión valida tus credenciales contra FastAPI y devuelve un JWT de sesión. No se
+              solicitan ni almacenan claves privadas.
+            </span>
+          </p>
+        </form>
+
+        @if (runtime.isTemporaryDemo()) {
+          <section class="mt-5 rounded-card border border-warning-border bg-warning-soft p-4 sm:p-5" aria-labelledby="demo-access-title">
+            <div class="flex items-start gap-3">
+              <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ui border border-warning-border bg-surface text-warning">
+                <ui-icon name="sparkles" svgClass="h-4 w-4" />
+              </span>
+              <div class="min-w-0">
+                <h3 id="demo-access-title" class="text-sm font-bold text-foreground">Acceso rápido de demostración</h3>
+                <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
+                  Solo en modo temporal. Contraseña demo:
+                  <code class="rounded bg-surface px-1.5 py-0.5 font-mono font-semibold text-foreground">{{ demoPassword }}</code>
+                </p>
+              </div>
+            </div>
+            <div class="mt-4 grid gap-2">
+              @for (access of demoAccess; track access.email) {
+                <button
+                  type="button"
+                  class="flex min-h-12 w-full items-center gap-3 rounded-ui border border-warning-border bg-surface px-3.5 py-2.5 text-left transition-colors hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                  [disabled]="loading()"
+                  (click)="useDemo(access)"
+                >
+                  <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ui bg-primary-soft text-primary">
+                    <ui-icon [name]="access.icon" svgClass="h-4 w-4" />
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block text-xs font-bold text-foreground">{{ access.roleLabel }}</span>
+                    <span class="block truncate text-xs text-muted-foreground">{{ access.description }}</span>
+                  </span>
+                  <ui-icon name="arrow-right" svgClass="h-4 w-4 shrink-0 text-primary" />
+                </button>
+              }
+            </div>
+          </section>
+        }
+
+        <p class="mt-6 text-center text-xs text-muted-foreground">
+          <a routerLink="/" class="font-semibold text-primary hover:underline">Volver al portal electoral</a>
+          <span class="mx-2 text-border">·</span>
+          ¿Problemas para acceder? Contacta al administrador electoral.
+        </p>
+      </div>
+    </div>
+  </main>
+</div>

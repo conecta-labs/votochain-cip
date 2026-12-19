@@ -1,0 +1,62 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap') layer(base);
+
+@import '@conecta-labs/ui/styles/theme.css' layer(base);
+@import './styles/tokens.css' layer(base);
+
+@import 'tailwindcss';
+
+@source './app';
+@source '../node_modules/@conecta-labs/ui/fesm2022';
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    min-width: 320px;
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background: var(--brand-primary-soft);
+    color: var(--brand-primary);
+  }
+}
+
+/* Fondo institucional del portal: patrón sutil de nodos/red construido con tokens. */
+.vc-grid-pattern {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--brand-primary-foreground) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--brand-primary-foreground) 9%, transparent) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+
+.vc-hero-glow {
+  background:
+    radial-gradient(60% 80% at 85% 15%, color-mix(in srgb, var(--brand-accent) 38%, transparent), transparent 65%),
+    radial-gradient(50% 60% at 10% 90%, color-mix(in srgb, var(--brand-primary) 75%, transparent), transparent 70%);
+}
+
+.vc-chain-line {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--brand-primary-foreground) 40%, transparent),
+    transparent
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,16 @@
+/* Marca VotoChain CIP: una sola primaria institucional sobre el tema Conecta. */
+:root {
+  --brand-primary: #0b4f6c;
+  --brand-primary-hover: #083b52;
+  --brand-primary-foreground: #ffffff;
+  --brand-primary-soft: #e6f0f4;
+  --brand-primary-border: #b8d3de;
+  --brand-secondary: #0a2239;
+  --brand-accent: #2f8fae;
+  --brand-canvas: #f5f8fa;
+  --brand-neutral-soft: #eef2f5;
+  --brand-neutral-border: #d7e0e7;
+  --brand-info: #0b4f6c;
+  --brand-info-soft: #e6f0f4;
+  --brand-info-border: #b8d3de;
+}

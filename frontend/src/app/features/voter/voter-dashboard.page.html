@@ -1,0 +1,280 @@
+<div class="space-y-6">
+  <ui-page-header
+    title="Panel del votante"
+    description="Consulta tu credencial, vincula tu billetera y emite un voto por cada cédula aplicable."
+    icon="check-square"
+    tag="Votante"
+  >
+    <ui-button variant="outline" icon="refresh-cw" [loading]="refreshing()" (btnClick)="reload()">
+      Actualizar estado
+    </ui-button>
+  </ui-page-header>
+
+  <app-demo-mode-banner />
+
+  @if (loading()) {
+    <div class="grid gap-6 lg:grid-cols-12" aria-busy="true" aria-label="Cargando panel del votante">
+      <div class="space-y-4 lg:col-span-7">
+        <div class="rounded-card border border-border bg-surface p-5">
+          <ui-skeleton [lines]="3" />
+        </div>
+        <div class="rounded-card border border-border bg-surface p-5">
+          <ui-skeleton [lines]="4" />
+        </div>
+      </div>
+      <div class="rounded-card border border-border bg-surface p-5 lg:col-span-5">
+        <div class="mb-4 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+          <ui-spinner size="sm" color="primary" label="Cargando" />
+          Cargando estado on-chain…
+        </div>
+        <ui-skeleton [lines]="5" />
+      </div>
+    </div>
+  } @else if (error() && !data()) {
+    <ui-empty-state
+      type="error"
+      appearance="card"
+      size="lg"
+      icon="alert-triangle"
+      title="No se pudo cargar tu panel electoral"
+      [message]="error() ?? ''"
+      (retryClick)="reload()"
+    />
+  } @else if (data(); as vm) {
+    @if (vm.elections.length > 1) {
+      <div class="max-w-xl rounded-card border border-border bg-surface p-4 shadow-xs">
+        <ui-form-field label="Elección" hint="Cambia de proceso electoral para consultar tu estado y cédulas.">
+          <ui-searchable-select
+            [items]="vm.elections"
+            labelKey="name"
+            valueKey="id"
+            [value]="selectedElectionId()"
+            [allowClear]="false"
+            placeholder="Selecciona una elección"
+            dropdownStrategy="popover"
+            (valueChange)="onElectionSelected($event)"
+          />
+        </ui-form-field>
+      </div>
+    }
+
+    @if (error()) {
+      <ui-alert tone="warning" icon="alert-triangle" title="No se pudo actualizar el estado" [message]="error() ?? ''" />
+    }
+
+    <!-- Encabezado de elección -->
+    <section class="rounded-card border border-border bg-surface p-5 shadow-xs sm:p-6" aria-labelledby="election-title">
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <ui-badge label="Elección vigente" variant="info" />
+            <ui-badge
+              [label]="'Estado en cadena: ' + electionStateLabel()"
+              [variant]="electionStateVariant()"
+              [dot]="true"
+            />
+            @if (runtime.isTemporaryDemo()) {
+              <ui-badge label="Datos demo" variant="warning" />
+            }
+          </div>
+          <h2 id="election-title" class="mt-2 font-display text-2xl font-bold leading-tight tracking-tight text-foreground sm:text-3xl">
+            {{ vm.election.name }}
+          </h2>
+          <p class="mt-1.5 max-w-3xl text-sm leading-relaxed text-muted-foreground">{{ vm.election.description }}</p>
+          <p class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <span class="inline-flex items-center gap-1.5">
+              <ui-icon name="map-pin" svgClass="h-3.5 w-3.5" />
+              {{ vm.election.jurisdiction }}
+            </span>
+            @if (vm.voterContext.registry.region || vm.voterContext.registry.chapter) {
+              <span class="inline-flex items-center gap-1.5">
+                <ui-icon name="user" svgClass="h-3.5 w-3.5" />
+                {{ vm.voterContext.registry.region || 'Región no registrada' }} · {{ vm.voterContext.registry.chapter || 'Capítulo no registrado' }}
+              </span>
+            }
+          </p>
+        </div>
+        <div class="shrink-0 rounded-ui border border-border bg-surface-subtle px-4 py-3 text-left lg:max-w-xs">
+          <p class="text-xs font-semibold text-muted-foreground">Participación consultada al contrato</p>
+          @if (vm.snapshot.voterCount > 0) {
+            <p class="mt-1 text-sm font-bold text-foreground">
+              {{ vm.snapshot.totalVotesCast }} votos emitidos en {{ vm.snapshot.ballotCount }} cédulas
+            </p>
+            <p class="mt-0.5 text-xs text-muted-foreground">
+              {{ vm.snapshot.voterCount }} electores registrados en el padrón on-chain
+            </p>
+          } @else {
+            <p class="mt-1 text-sm font-semibold text-foreground">Sin padrón registrado todavía</p>
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- Bloqueos principales -->
+    @if (accountMismatch()) {
+      <ui-alert
+        tone="danger"
+        icon="user-minus"
+        title="La cuenta conectada no coincide con tu billetera vinculada"
+        message="El voto debe salir de la billetera de tu identidad. Cambia a la cuenta vinculada en MetaMask; si conectas otra cuenta, el contrato la rechazará."
+      />
+    }
+    @if (electionPreparing()) {
+      <ui-alert
+        tone="warning"
+        icon="clock"
+        title="La elección está en preparación"
+        message="El contrato todavía no habilita la recepción de votos. Puedes revisar tu credencial y vincular tu billetera mientras el administrador electoral completa la configuración."
+      />
+    }
+    @if (electionClosed()) {
+      <ui-alert
+        tone="info"
+        icon="lock"
+        title="La elección está cerrada"
+        message="Ya no se reciben votos nuevos. Puedes revisar tu credencial y los comprobantes guardados en esta sesión."
+      />
+    }
+    @if (electionOpen() && hasLinkedWallet() && vm.voterStatus && !eligible()) {
+      <ui-alert
+        tone="danger"
+        icon="shield-alert"
+        title="Tu billetera no está habilitada en el padrón on-chain"
+        message="El contrato no reconoce esta billetera como habilitada para votar. Solicita al administrador electoral la habilitación en el padrón antes de intentar emitir tu voto."
+      />
+    }
+    @if (electionOpen() && eligible() && !credentialValid()) {
+      <ui-alert
+        tone="danger"
+        icon="credit-card"
+        title="Tu credencial electoral no es válida o fue revocada"
+        message="Sin una credencial SBT vigente el contrato rechazará cualquier intento de voto. Consulta con el administrador electoral."
+      />
+    }
+    @if (!hasLinkedWallet()) {
+      <ui-alert
+        tone="info"
+        icon="wallet"
+        title="Aún no tienes una billetera vinculada"
+        message="Conecta MetaMask y firma el desafío temporal en la tarjeta de abajo para acreditar que controlas la billetera de tu identidad."
+      />
+    }
+
+    <div class="grid gap-6 lg:grid-cols-12">
+      <!-- Credencial + billetera -->
+      <div class="min-w-0 space-y-6 lg:col-span-7">
+        <voto-credential-status
+          [walletAddress]="vm.voterContext.walletAddress"
+          [listed]="vm.voterContext.registry.listed"
+          [eligible]="eligible()"
+          [credentialValid]="credentialValid()"
+          [electionState]="vm.snapshot.state"
+          [demo]="runtime.isTemporaryDemo()"
+        />
+
+        <voto-wallet-connect
+          [linkedAddress]="vm.voterContext.walletAddress"
+          [linkBlocked]="hasLinkedWallet()"
+          linkBlockedMessage="Tu identidad ya tiene una billetera vinculada. No se permite reemplazarla desde esta interfaz; si necesitas recuperar el acceso, contacta al administrador electoral."
+          (linked)="onWalletLinked($event)"
+        />
+      </div>
+
+      <!-- Progreso de cédulas -->
+      <section class="min-w-0 lg:col-span-5" aria-labelledby="ballot-progress-title">
+        <div class="rounded-card border border-border bg-surface p-5 shadow-xs sm:p-6">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-start gap-3">
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-ui border border-primary-border bg-primary-soft text-primary">
+                <ui-icon name="clipboard-check" svgClass="h-5 w-5" />
+              </span>
+              <div>
+                <h2 id="ballot-progress-title" class="text-base font-bold text-foreground">Tus cédulas</h2>
+                <p class="mt-0.5 text-xs text-muted-foreground">Un voto por cédula aplicable; el contrato impide duplicados.</p>
+              </div>
+            </div>
+            <ui-badge [label]="progressLabel()" [variant]="progressPercent() === 100 ? 'success' : 'info'" />
+          </div>
+
+          <div class="mt-5">
+            <ui-progress
+              label="Cédulas emitidas"
+              [value]="progressPercent()"
+              [showValue]="true"
+              [tone]="progressPercent() === 100 ? 'success' : 'primary'"
+            />
+          </div>
+
+          <div class="mt-5 space-y-3">
+            @for (row of ballotRows(); track row.ballotId) {
+              <div class="relative">
+                <ui-card variant="outlined" padding="sm">
+                  <div class="flex items-start gap-3">
+                  <span
+                    class="flex h-10 w-10 shrink-0 items-center justify-center rounded-ui border"
+                    [class]="row.iconClass"
+                  >
+                    <ui-icon [name]="row.icon" svgClass="h-5 w-5" />
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{{ row.kindLabel }}</p>
+                        <h3 class="truncate text-sm font-bold text-foreground">{{ row.title }}</h3>
+                      </div>
+                      <ui-badge [label]="row.statusLabel" [variant]="row.statusVariant" />
+                    </div>
+                    <p class="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">{{ row.description }}</p>
+                    <div class="mt-2.5 flex items-center justify-between gap-2">
+                      @if (row.route) {
+                        <span class="inline-flex items-center gap-1 text-xs font-semibold text-primary">
+                          {{ row.actionLabel }}
+                          <ui-icon name="arrow-right" svgClass="h-3.5 w-3.5" />
+                        </span>
+                      } @else {
+                        <span class="text-xs font-medium text-muted-foreground">Sin acción disponible</span>
+                      }
+                      @if (row.hasVoted) {
+                        <span class="inline-flex items-center gap-1 text-xs font-semibold text-success">
+                          <ui-icon name="check-circle" svgClass="h-3.5 w-3.5" />
+                          Registrada en cadena
+                        </span>
+                      }
+                    </div>
+                  </div>
+                </div>
+                </ui-card>
+                @if (row.route; as route) {
+                  <a
+                    [routerLink]="route"
+                    [queryParams]="row.queryParams ?? {}"
+                    class="absolute inset-0 rounded-card transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                    [attr.aria-label]="row.actionLabel + ': ' + row.title"
+                  ></a>
+                }
+              </div>
+            }
+          </div>
+
+          @if (ballotRows().length === 0) {
+            <div class="mt-4">
+              <ui-empty-state
+                icon="list"
+                title="Sin cédulas configuradas"
+                message="Esta elección todavía no tiene cédulas registradas."
+              />
+            </div>
+          }
+
+          <p class="mt-4 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+            <ui-icon name="info" svgClass="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              El estado de cada cédula se consulta a la cadena: habilitación, credencial y si ya votaste.
+              La interfaz solo refleja lo que reporta el contrato.
+            </span>
+          </p>
+        </div>
+      </section>
+    </div>
+  }
+</div>

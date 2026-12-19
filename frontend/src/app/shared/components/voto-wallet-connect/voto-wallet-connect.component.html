@@ -1,0 +1,204 @@
+<section class="rounded-card border border-border bg-surface p-5 shadow-xs sm:p-6" aria-labelledby="wallet-connect-title">
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <div class="flex items-start gap-3 min-w-0">
+      <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-ui bg-primary-soft text-primary border border-primary-border">
+        <ui-icon name="wallet" svgClass="h-5 w-5" />
+      </span>
+      <div class="min-w-0">
+        <h2 id="wallet-connect-title" class="text-sm font-bold text-foreground">{{ title() }}</h2>
+        <p class="mt-0.5 text-xs text-muted-foreground">
+          Red configurada: {{ chain().chainName }} · chainId {{ chain().chainId }}
+        </p>
+      </div>
+    </div>
+
+    @if (!connected()) {
+      <ui-badge label="Sin conectar" variant="neutral" [dot]="true" />
+    } @else if (wrongChain()) {
+      <ui-badge label="Red incorrecta" variant="warning" icon="alert-triangle" />
+    } @else {
+      <ui-badge label="Conectada" variant="success" icon="check-circle" />
+    }
+  </div>
+
+  <div class="mt-5 space-y-3">
+    @if (!wallet.available()) {
+      <ui-alert
+        tone="warning"
+        title="MetaMask no detectado"
+        message="Instala la extensión oficial MetaMask (u otra billetera EIP-1193 compatible) y recarga la página para conectar tu cuenta y firmar transacciones. Si ya la instalaste, desbloquéala y permite su ejecución en este sitio."
+      />
+      <a
+        href="https://metamask.io/download/"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-flex min-h-11 items-center gap-2 rounded-ui border border-primary-border bg-primary-soft px-3.5 text-xs font-semibold text-primary transition-colors hover:bg-surface"
+      >
+        <ui-icon name="download" svgClass="h-4 w-4" />
+        Instalar MetaMask
+        <ui-icon name="external-link" svgClass="h-3.5 w-3.5" />
+      </a>
+    }
+
+    <div class="rounded-ui border border-border bg-surface-subtle px-4 py-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-semibold text-muted-foreground">Cuenta conectada</span>
+        @if (connected()) {
+          <button
+            type="button"
+            class="inline-flex min-h-9 items-center gap-1.5 rounded-ui px-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-danger cursor-pointer"
+            (click)="disconnect()"
+          >
+            <ui-icon name="log-out" svgClass="h-3.5 w-3.5" />
+            Desconectar
+          </button>
+        }
+      </div>
+      @if (account(); as current) {
+        <div class="mt-1.5 flex flex-wrap items-center gap-2">
+          <code class="min-w-0 break-all font-mono text-xs font-semibold text-foreground sm:text-sm" [title]="current">
+            {{ short(current) }}
+          </code>
+          <ui-copy-button
+            [value]="current"
+            label="Copiar dirección"
+            ariaLabel="Copiar dirección de la billetera conectada"
+            variant="ghost"
+            size="icon-sm"
+          />
+          @if (explorerAccountUrl(); as url) {
+            <a
+              [href]="url"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex min-h-9 items-center gap-1 rounded-ui px-2 text-xs font-semibold text-primary hover:underline"
+            >
+              Ver en explorador
+              <ui-icon name="external-link" svgClass="h-3.5 w-3.5" />
+            </a>
+          }
+        </div>
+      } @else {
+        <p class="mt-1.5 text-xs text-muted-foreground">
+          Aún no hay una cuenta autorizada en esta sesión. Conecta MetaMask para consultar tu saldo de red y firmar.
+        </p>
+      }
+    </div>
+
+    @if (wrongChain()) {
+      <ui-alert
+        tone="warning"
+        icon="network"
+        title="MetaMask está en otra red"
+        [message]="'Cambia a ' + chain().chainName + ' (chainId ' + chain().chainId + ') antes de firmar o enviar transacciones. Las lecturas usan el RPC configurado.'"
+      />
+    }
+
+    @if (showLink()) {
+      <div class="rounded-ui border border-border bg-surface-subtle px-4 py-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-muted-foreground">Billetera vinculada a tu identidad</span>
+          @if (linkedAddress()) {
+            <ui-badge
+              [label]="linkedMatches() ? 'Coincide con la cuenta conectada' : 'Vinculada'"
+              [variant]="linkedMatches() ? 'success' : 'info'"
+            />
+          } @else {
+            <ui-badge label="Sin vincular" variant="neutral" />
+          }
+        </div>
+        @if (linkedAddress(); as linked) {
+          <div class="mt-1.5 flex flex-wrap items-center gap-2">
+            <code class="min-w-0 break-all font-mono text-xs font-semibold text-foreground sm:text-sm" [title]="linked">
+              {{ short(linked) }}
+            </code>
+            <ui-copy-button
+              [value]="linked"
+              label="Copiar billetera vinculada"
+              ariaLabel="Copiar dirección de la billetera vinculada"
+              variant="ghost"
+              size="icon-sm"
+            />
+          </div>
+        } @else {
+          <p class="mt-1.5 text-xs text-muted-foreground">
+            Conecta MetaMask y firma el desafío temporal para acreditar que controlas la billetera. El backend valida la firma y consume el desafío una sola vez.
+          </p>
+        }
+
+        @if (accountMismatch()) {
+          <div class="mt-3">
+            <ui-alert
+              tone="danger"
+              icon="user-minus"
+              title="La cuenta conectada no coincide con tu billetera vinculada"
+              message="Cambia a la cuenta vinculada en MetaMask. El voto debe salir de la billetera de tu identidad; el contrato rechazará una cuenta no habilitada."
+            />
+          </div>
+        }
+
+        @if (linkBlocked() && !linkedMatches()) {
+          <p class="mt-2.5 flex items-start gap-1.5 text-xs font-medium text-warning">
+            <ui-icon name="lock" svgClass="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>{{ linkBlockedMessage() }}</span>
+          </p>
+        }
+      </div>
+    }
+
+    @if (linkStepLabel()) {
+      <p class="flex items-center gap-2 text-xs font-semibold text-primary" role="status">
+        <ui-icon name="refresh-cw" svgClass="h-4 w-4 animate-spin" />
+        {{ linkStepLabel() }}
+      </p>
+    }
+
+    @if (activeError(); as error) {
+      <ui-alert tone="danger" title="No se completó la operación de billetera" [message]="error.message" />
+    }
+
+    @if (runtime.isTemporaryDemo() && showLink()) {
+      <p class="text-xs text-muted-foreground">
+        <strong class="font-semibold text-foreground">Modo demo de solo lectura:</strong>
+        puedes conectar MetaMask para revisar cuenta y red, pero la vinculación con desafío firmado requiere el backend real.
+      </p>
+    }
+  </div>
+
+  <div class="mt-4 flex flex-wrap gap-2">
+    @if (!connected()) {
+      <ui-button
+        variant="primary"
+        icon="wallet"
+        [loading]="connecting() || wallet.status() === 'connecting'"
+        [disabled]="!wallet.available()"
+        (btnClick)="connect()"
+      >
+        Conectar MetaMask
+      </ui-button>
+    } @else {
+      @if (wrongChain()) {
+        <ui-button variant="primary" icon="refresh-cw" (btnClick)="switchNetwork()">
+          Cambiar a {{ chain().chainName }}
+        </ui-button>
+      }
+      @if (needsLink()) {
+        <ui-button
+          variant="primary"
+          icon="fingerprint"
+          [loading]="walletLink.linking()"
+          [disabled]="linkBlocked() || runtime.isTemporaryDemo()"
+          (btnClick)="link()"
+        >
+          Firmar y vincular billetera
+        </ui-button>
+      }
+      @if (linkedMatches()) {
+        <span class="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-success">
+          <ui-icon name="shield-check" svgClass="h-4 w-4" />
+          Billetera verificada para esta sesión
+        </span>
+      }
+    }
+  </div>
+</section>

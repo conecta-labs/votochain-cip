@@ -1,0 +1,417 @@
+<div class="space-y-6">
+  <ui-page-header
+    title="Auditoría y resultados"
+    description="Participación, conteo y evidencia de transacciones consultados al contrato electoral y a la API de auditoría."
+    icon="bar-chart"
+    tag="Transparencia"
+  >
+    <ui-button variant="outline" icon="refresh-cw" [loading]="refreshing()" (btnClick)="reload()">
+      Actualizar
+    </ui-button>
+  </ui-page-header>
+
+  <app-demo-mode-banner />
+
+  @if (loading()) {
+    <div class="space-y-4" aria-busy="true" aria-label="Cargando resultados y auditoría">
+      <div class="rounded-card border border-border bg-surface p-5"><ui-skeleton [lines]="2" /></div>
+      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        @for (item of [1, 2, 3, 4]; track item) {
+          <div class="rounded-card border border-border bg-surface p-5"><ui-skeleton variant="rect" height="96px" /></div>
+        }
+      </div>
+      <div class="rounded-card border border-border bg-surface p-5"><ui-skeleton [lines]="6" /></div>
+    </div>
+  } @else if (error() && !data()) {
+    <ui-empty-state
+      type="error"
+      size="lg"
+      title="No se pudieron cargar los resultados"
+      [message]="error() ?? ''"
+      (retryClick)="reload()"
+    />
+  } @else if (data(); as vm) {
+    @if (error()) {
+      <ui-alert tone="warning" icon="alert-triangle" title="No se pudo actualizar la auditoría" [message]="error() ?? ''" />
+    }
+
+    @if (vm.elections.length > 1) {
+      <div class="max-w-xl rounded-card border border-border bg-surface p-4 shadow-xs">
+        <ui-form-field label="Elección a auditar" hint="Los resultados y eventos corresponden a la elección seleccionada.">
+          <ui-searchable-select
+            [items]="vm.elections"
+            labelKey="name"
+            valueKey="id"
+            [value]="selectedElectionId()"
+            [allowClear]="false"
+            placeholder="Selecciona una elección"
+            dropdownStrategy="popover"
+            (valueChange)="onElectionSelected($event)"
+          />
+        </ui-form-field>
+      </div>
+    }
+
+    <!-- Resumen de elección -->
+    <section class="rounded-card border border-border bg-surface p-5 shadow-xs sm:p-6" aria-labelledby="audit-election-title">
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <ui-badge label="Resultados on-chain" variant="info" icon="shield-check" />
+            <ui-badge [label]="'Estado en cadena: ' + stateLabel()" variant="success" [dot]="true" />
+            @if (runtime.isTemporaryDemo()) {
+              <ui-badge label="Cifras demo · no verificables" variant="warning" />
+            }
+          </div>
+          <h2 id="audit-election-title" class="mt-2 font-display text-2xl font-bold leading-tight tracking-tight text-foreground sm:text-3xl">
+            {{ vm.election.name }}
+          </h2>
+          <p class="mt-1.5 max-w-3xl text-sm leading-relaxed text-muted-foreground">{{ vm.election.description }}</p>
+          <p class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <span class="inline-flex items-center gap-1.5">
+              <ui-icon name="map-pin" svgClass="h-3.5 w-3.5" />
+              {{ vm.election.jurisdiction }}
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <ui-icon name="network" svgClass="h-3.5 w-3.5" />
+              Lecturas vía RPC configurado · {{ runtime.chain().chainName }} (chainId {{ runtime.chain().chainId }})
+            </span>
+          </p>
+        </div>
+        <div class="shrink-0 rounded-ui border border-border bg-surface-subtle px-4 py-3">
+          <p class="text-xs font-semibold text-muted-foreground">Contrato electoral</p>
+          <p class="mt-0.5 break-all font-mono text-xs font-semibold text-foreground">
+            {{ runtime.chain().contractAddress || 'No configurado en modo demo' }}
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPIs -->
+    <section aria-label="Indicadores principales">
+      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <ui-kpi-card
+          title="Participación en cédulas"
+          [value]="participationLabel()"
+          icon="users"
+          color="blue"
+          [subtitle]="participationSubtitle()"
+        />
+        <ui-kpi-card
+          title="Votos emitidos en cédulas"
+          [value]="ballotsCastLabel()"
+          icon="check-square"
+          color="emerald"
+          [subtitle]="'En ' + vm.election.ballots.length + ' cédulas'"
+        />
+        <ui-kpi-card
+          title="Electores en padrón"
+          [value]="voterCountLabel()"
+          icon="user-check"
+          color="amber"
+          subtitle="Registrados en el contrato"
+        />
+        <ui-kpi-card
+          title="Estado de la elección"
+          [value]="stateLabel()"
+          icon="shield-check"
+          [color]="stateColor()"
+          subtitle="Lectura on-chain"
+        />
+      </div>
+    </section>
+
+    <!-- Resultados por cédula -->
+    <section class="rounded-card border border-border bg-surface shadow-xs" aria-labelledby="results-title">
+      <div class="border-b border-border p-5 sm:p-6">
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <h2 id="results-title" class="text-lg font-bold text-foreground">Resultados por cédula</h2>
+            <p class="mt-1 max-w-3xl text-sm text-muted-foreground">
+              Conteo leído directamente de <code class="rounded bg-muted px-1 py-0.5 font-mono text-xs">getBallotResults</code>.
+              El voto en blanco se contabiliza como opción válida.
+            </p>
+          </div>
+          <ui-badge label="Conteo desde el contrato" variant="info" icon="shield-check" />
+        </div>
+
+        @if (ballotTabs().length > 0) {
+          <div class="mt-4">
+            <ui-tabs
+              appearance="underline"
+              [tabs]="ballotTabs()"
+              [activeTab]="activeBallotId()"
+              (tabChange)="onTabChange($event)"
+            />
+          </div>
+        }
+      </div>
+
+      @if (activeBallot(); as ballot) {
+        <div class="grid gap-6 p-5 sm:p-6 xl:grid-cols-12">
+          <!-- Gráfico -->
+          <div class="min-w-0 xl:col-span-7">
+            <div class="rounded-card border border-border bg-surface p-4 sm:p-5">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p class="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    {{ activeBallotMeta()?.shortLabel }}
+                  </p>
+                  <h3 class="mt-0.5 text-base font-bold text-foreground">{{ ballot.title }}</h3>
+                </div>
+                <ui-badge [label]="numberLabel(activeTotalVotes()) + ' votos'" variant="info" />
+              </div>
+              <div class="mt-4 min-w-0">
+                <ui-chart
+                  [options]="chartOptions()"
+                  height="18rem"
+                  [ariaLabel]="'Distribución de votos por lista y voto en blanco en ' + ballot.title"
+                  [loading]="refreshing()"
+                  [empty]="activeTotalVotes() === 0"
+                  emptyMessage="Sin votos registrados en esta cédula."
+                />
+              </div>
+            </div>
+          </div>
+
+          <!-- Desglose -->
+          <div class="min-w-0 xl:col-span-5">
+            <div class="rounded-card border border-border bg-surface p-4 sm:p-5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-base font-bold text-foreground">Desglose por opción</h3>
+                <span class="text-xs text-muted-foreground">{{ ballot.options.length }} listas + voto en blanco</span>
+              </div>
+              <div class="mt-4 space-y-4">
+                @for (row of resultRows(); track row.optionId) {
+                  <div class="rounded-ui border border-border bg-surface-subtle p-3.5">
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="min-w-0">
+                        <p class="text-sm font-bold text-foreground">{{ row.label }}</p>
+                        <p class="mt-0.5 text-xs text-muted-foreground">{{ row.detail }}</p>
+                      </div>
+                      <div class="shrink-0 text-right">
+                        <p class="text-base font-bold leading-tight text-foreground">{{ numberLabel(row.votes) }}</p>
+                        <p class="text-xs text-muted-foreground">{{ row.percentLabel }}</p>
+                      </div>
+                    </div>
+                    <div class="mt-2.5">
+                      <ui-progress
+                        [value]="row.percent"
+                        [tone]="row.isBlank ? 'warning' : row.leading ? 'success' : 'primary'"
+                        size="sm"
+                        [ariaLabel]="'Porcentaje de ' + row.label"
+                      />
+                    </div>
+                    @if (row.leading) {
+                      <p class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-success">
+                        <ui-icon name="trending-up" svgClass="h-3.5 w-3.5" />
+                        Mayor votación en esta cédula
+                      </p>
+                    }
+                    @if (row.isBlank) {
+                      <p class="mt-2 inline-flex items-center gap-1 text-xs font-medium text-warning">
+                        <ui-icon name="file-text" svgClass="h-3.5 w-3.5" />
+                        Voto válido sin preferencia (bytes32(0))
+                      </p>
+                    }
+                  </div>
+                }
+              </div>
+              <p class="mt-4 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+                <ui-icon name="info" svgClass="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>
+                  Si la elección está abierta, estos totales son parciales y pueden cambiar hasta el cierre.
+                  La cadena es pública: los resultados pueden ser visibles on-chain aunque la interfaz no los destaque.
+                </span>
+              </p>
+            </div>
+          </div>
+        </div>
+      } @else {
+        <div class="p-5 sm:p-6">
+          <ui-empty-state
+            icon="list"
+            title="Sin cédulas registradas"
+            message="La elección seleccionada todavía no tiene cédulas configuradas para auditar."
+          />
+        </div>
+      }
+    </section>
+
+    <!-- Eventos -->
+    <section class="space-y-3" aria-labelledby="events-title">
+      <div class="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h2 id="events-title" class="text-lg font-bold text-foreground">Evidencia y eventos on-chain</h2>
+          <p class="mt-1 max-w-3xl text-sm text-muted-foreground">
+            Proyección de auditoría con <code class="rounded bg-muted px-1 py-0.5 font-mono text-xs">txHash</code> y
+            <code class="rounded bg-muted px-1 py-0.5 font-mono text-xs">logIndex</code>. Un evento sin transacción
+            verificable no se presenta como confirmado.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <ui-badge [label]="events().length + ' eventos'" variant="neutral" />
+          @if (!runtime.explorerBaseUrl()) {
+            <span class="text-xs text-muted-foreground">Explorador no configurado</span>
+          }
+        </div>
+      </div>
+
+      <ui-table
+        [columns]="eventColumns"
+        [data]="events()"
+        [paginate]="true"
+        [pageSize]="6"
+        [pageSizeOptions]="[6, 12, 24]"
+        emptyIcon="history"
+        emptyTitle="Sin eventos indexados"
+        emptyMessage="La API todavía no devuelve eventos para esta elección. Cuando los publique, cada fila incluirá txHash + logIndex."
+      >
+        <ng-template uiTableCell="eventType" let-row>
+          <div class="flex min-w-0 flex-col gap-1">
+            <ui-badge [label]="eventMeta(row.eventType).label" [variant]="eventMeta(row.eventType).variant" [icon]="eventMeta(row.eventType).icon" />
+            <span class="text-xs leading-snug text-muted-foreground">{{ row.summary }}</span>
+          </div>
+        </ng-template>
+        <ng-template uiTableCell="txHash" let-row>
+          @if (row.txHash) {
+            <div class="flex items-center gap-1.5">
+              <code class="font-mono text-xs font-semibold text-foreground" [title]="row.txHash">{{ short(row.txHash) }}</code>
+              <ui-copy-button
+                [value]="row.txHash"
+                label="Copiar hash"
+                ariaLabel="Copiar hash de la transacción"
+                variant="ghost"
+                size="icon-sm"
+              />
+              @if (explorerTxUrl(row.txHash); as url) {
+                <a
+                  [href]="url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex min-h-9 min-w-9 items-center justify-center rounded-ui text-primary hover:bg-primary-soft"
+                  aria-label="Ver transacción en el explorador"
+                >
+                  <ui-icon name="external-link" svgClass="h-4 w-4" />
+                </a>
+              }
+            </div>
+          } @else {
+            <ui-badge label="Sin tx · demo" variant="warning" />
+          }
+        </ng-template>
+        <ng-template uiTableCell="blockNumber" let-row>
+          @if (row.blockNumber !== null) {
+            <span class="font-mono text-xs font-semibold text-foreground">#{{ row.blockNumber }}</span>
+          } @else {
+            <span class="text-xs text-muted-foreground">—</span>
+          }
+        </ng-template>
+        <ng-template uiTableCell="logIndex" let-row>
+          @if (row.logIndex !== null) {
+            <span class="font-mono text-xs font-semibold text-foreground">{{ row.logIndex }}</span>
+          } @else {
+            <span class="text-xs text-muted-foreground">—</span>
+          }
+        </ng-template>
+        <ng-template uiTableCell="timestamp" let-row>
+          <span class="text-xs text-muted-foreground">{{ date(row.timestamp) }}</span>
+        </ng-template>
+
+        <ng-template uiTableMobileCard let-row>
+          <div class="space-y-2.5 p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <ui-badge [label]="eventMeta(row.eventType).label" [variant]="eventMeta(row.eventType).variant" [icon]="eventMeta(row.eventType).icon" />
+              <span class="text-xs text-muted-foreground">{{ date(row.timestamp) }}</span>
+            </div>
+            <p class="text-xs leading-relaxed text-foreground">{{ row.summary }}</p>
+            @if (row.txHash) {
+              <div class="flex flex-wrap items-center gap-1.5 rounded-ui border border-border bg-surface-subtle px-2.5 py-2">
+                <code class="min-w-0 break-all font-mono text-xs font-semibold text-foreground">{{ short(row.txHash, 14, 8) }}</code>
+                <ui-copy-button
+                  [value]="row.txHash"
+                  label="Copiar hash"
+                  ariaLabel="Copiar hash de la transacción"
+                  variant="ghost"
+                  size="icon-sm"
+                />
+                @if (explorerTxUrl(row.txHash); as url) {
+                  <a
+                    [href]="url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex min-h-9 items-center gap-1 rounded-ui px-2 text-xs font-semibold text-primary hover:bg-primary-soft"
+                  >
+                    Explorador
+                    <ui-icon name="external-link" svgClass="h-3.5 w-3.5" />
+                  </a>
+                }
+              </div>
+            } @else {
+              <ui-badge label="Sin transacción verificable · demo" variant="warning" />
+            }
+            <dl class="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <dt class="font-semibold text-muted-foreground">Bloque</dt>
+                <dd class="font-mono font-semibold text-foreground">{{ row.blockNumber !== null ? '#' + row.blockNumber : '—' }}</dd>
+              </div>
+              <div>
+                <dt class="font-semibold text-muted-foreground">logIndex</dt>
+                <dd class="font-mono font-semibold text-foreground">{{ row.logIndex !== null ? row.logIndex : '—' }}</dd>
+              </div>
+            </dl>
+          </div>
+        </ng-template>
+      </ui-table>
+    </section>
+
+    <!-- Sincronizaciones -->
+    @if (vm.transactions.length > 0) {
+      <section class="space-y-3" aria-labelledby="sync-title">
+        <div>
+          <h2 id="sync-title" class="text-lg font-bold text-foreground">Operaciones de sincronización</h2>
+          <p class="mt-1 text-sm text-muted-foreground">
+            Estado reportado por la API para operaciones pendientes, confirmadas o fallidas. Solo se muestran como
+            confirmadas cuando el backend verificó el recibo correspondiente.
+          </p>
+        </div>
+        <ui-table [columns]="syncColumns" [data]="vm.transactions" [paginate]="false">
+          <ng-template uiTableCell="status" let-row>
+            <ui-badge [label]="syncStatusLabel(row.status)" [variant]="syncStatusVariant(row.status)" [dot]="true" />
+          </ng-template>
+          <ng-template uiTableCell="txHash" let-row>
+            @if (row.txHash) {
+              <code class="font-mono text-xs font-semibold text-foreground" [title]="row.txHash">{{ short(row.txHash) }}</code>
+            } @else {
+              <span class="text-xs text-muted-foreground">—</span>
+            }
+          </ng-template>
+          <ng-template uiTableCell="createdAt" let-row>
+            <span class="text-xs text-muted-foreground">{{ date(row.createdAt) }}</span>
+          </ng-template>
+          <ng-template uiTableMobileCard let-row>
+            <div class="space-y-2 p-4">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-bold text-foreground">{{ row.kind }}</span>
+                <ui-badge [label]="syncStatusLabel(row.status)" [variant]="syncStatusVariant(row.status)" />
+              </div>
+              <p class="text-xs text-muted-foreground">{{ row.summary }}</p>
+              <p class="text-xs text-muted-foreground">{{ date(row.createdAt) }}</p>
+              @if (row.error) {
+                <p class="text-xs text-danger">{{ row.error }}</p>
+              }
+            </div>
+          </ng-template>
+        </ui-table>
+      </section>
+    }
+
+    <div class="flex flex-wrap items-center justify-between gap-2 rounded-card border border-border bg-surface p-4">
+      <p class="text-xs text-muted-foreground">
+        Los totales y la participación provienen de las lecturas del contrato. La API de auditoría es una proyección
+        no autoritativa; ante una discrepancia, prevalece la cadena.
+      </p>
+      <a routerLink="/" class="text-xs font-semibold text-primary hover:underline">Volver al portal</a>
+    </div>
+  }
+</div>

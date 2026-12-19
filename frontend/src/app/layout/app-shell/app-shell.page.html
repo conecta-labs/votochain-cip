@@ -1,0 +1,43 @@
+<ui-app-shell
+  [sections]="sections"
+  [user]="user()"
+  [brand]="brand"
+  [canSee]="canSee"
+  [collapsed]="collapsed()"
+  (collapsedChange)="collapsed.set($event)"
+  (logout)="logout()"
+  (profileClicked)="profileOpen.set(true)"
+>
+  <span uiNavbarStart class="hidden md:inline-flex">
+    @if (runtime.isTemporaryDemo()) {
+      <ui-badge label="Modo demo temporal" variant="warning" icon="alert-triangle" />
+    }
+  </span>
+
+  <div uiNavbarActions class="flex items-center gap-2">
+    <app-wallet-menu />
+  </div>
+</ui-app-shell>
+
+<ui-modal
+  [isOpen]="profileOpen()"
+  title="Mi sesión electoral"
+  subtitle="Datos de identidad de prueba y rol activo"
+  icon="user"
+  maxWidth="lg"
+  (closeModal)="profileOpen.set(false)"
+>
+  <div class="space-y-5">
+    <ui-description-list [items]="profileItems()" [columns]="2" />
+    <div class="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
+      <a
+        [routerLink]="homeRoute()"
+        class="inline-flex min-h-11 items-center justify-center rounded-ui border border-border bg-surface px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+        (click)="profileOpen.set(false)"
+      >
+        Ir a mi panel
+      </a>
+      <ui-button variant="danger" icon="log-out" (btnClick)="logout()">Cerrar sesión</ui-button>
+    </div>
+  </div>
+</ui-modal>

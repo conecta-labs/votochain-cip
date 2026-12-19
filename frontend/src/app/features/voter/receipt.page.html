@@ -1,0 +1,80 @@
+<div class="space-y-6">
+  <ui-page-header
+    title="Comprobante electoral"
+    description="Evidencia verificable del voto emitido directamente desde tu billetera al contrato."
+    icon="receipt"
+    tag="Votante"
+  />
+
+  <app-demo-mode-banner />
+
+  @if (receipt(); as value) {
+    <voto-receipt-card [receipt]="value" />
+  } @else if (operation(); as op) {
+    @if (isWorking()) {
+      <section class="rounded-card border border-border bg-surface p-6 shadow-xs">
+        <div class="flex items-start gap-3">
+          <ui-spinner size="md" color="primary" label="Verificando recibo en la cadena" />
+          <div>
+            <h2 class="text-base font-bold text-foreground">Tu transacción está en proceso</h2>
+            <p class="mt-1 text-sm leading-relaxed text-muted-foreground">
+              El comprobante se mostrará solo cuando exista un recibo minado con status 1, el evento
+              <code class="rounded bg-muted px-1 py-0.5 font-mono text-xs text-foreground">VoteCast</code>
+              verificable y el contrato reporte <code class="rounded bg-muted px-1 py-0.5 font-mono text-xs text-foreground">hasVoted = true</code>.
+              Puedes mantener esta página abierta; la operación se reconcilia automáticamente.
+            </p>
+          </div>
+        </div>
+        <div class="mt-5">
+          <voto-tx-status [operation]="op" heading="Estado de la transacción" />
+        </div>
+        <div class="mt-5">
+          <a
+            routerLink="/app/votante"
+            class="inline-flex min-h-11 items-center gap-2 rounded-ui border border-border bg-surface px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+          >
+            <ui-icon name="arrow-left" svgClass="h-4 w-4" />
+            Volver al panel del votante
+          </a>
+        </div>
+      </section>
+    } @else if (isFailed()) {
+      <section class="space-y-4">
+        <ui-alert
+          tone="danger"
+          icon="alert-circle"
+          title="No hay un comprobante confirmado para esta operación"
+          message="La operación no fue confirmada en la cadena. No se muestra ningún comprobante ni se afirma que el voto haya quedado registrado."
+        />
+        <voto-tx-status [operation]="op" heading="Detalle de la operación" />
+        <div class="flex flex-wrap gap-2">
+          <a
+            routerLink="/app/votante"
+            class="inline-flex min-h-11 items-center gap-2 rounded-ui bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
+          >
+            <ui-icon name="arrow-left" svgClass="h-4 w-4" />
+            Volver al panel del votante
+          </a>
+        </div>
+      </section>
+    } @else {
+      <ui-empty-state
+        type="error"
+        size="lg"
+        title="Comprobante no disponible"
+        message="La operación existe, pero su recibo verificado no está disponible. Revisa el estado en el panel del votante."
+      />
+    }
+  } @else {
+    <ui-empty-state
+      type="empty"
+      size="lg"
+      icon="receipt"
+      title="No encontramos ese comprobante en esta sesión"
+      message="Los comprobantes verificados se guardan solo en esta pestaña. Si ya votaste, el contrato conserva tu voto aunque el recibo local ya no esté disponible."
+      actionLabel="Ir al panel del votante"
+      actionIcon="arrow-left"
+      (actionClick)="goPanel()"
+    />
+  }
+</div>

@@ -1,0 +1,427 @@
+<div class="min-h-screen bg-canvas text-foreground">
+  <header class="sticky top-0 z-40 border-b border-border bg-surface/95 backdrop-blur">
+    <div class="mx-auto flex h-18 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <a routerLink="/" class="flex min-w-0 items-center gap-2.5" aria-label="VotoChain CIP, ir al inicio">
+        <app-brand-mark [size]="38" />
+        <span class="flex min-w-0 flex-col leading-tight">
+          <span class="truncate text-base font-bold tracking-tight text-foreground">VotoChain CIP</span>
+          <span class="hidden text-xs font-medium text-muted-foreground sm:block">Evidencia electoral verificable</span>
+        </span>
+      </a>
+
+      <nav class="hidden items-center gap-6 lg:flex" aria-label="Navegación del portal">
+        <a href="#proceso" class="text-sm font-medium text-muted-foreground transition-colors hover:text-primary">El proceso</a>
+        <a href="#cedulas" class="text-sm font-medium text-muted-foreground transition-colors hover:text-primary">Tres cédulas</a>
+        <a href="#transparencia" class="text-sm font-medium text-muted-foreground transition-colors hover:text-primary">Transparencia</a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <app-wallet-menu />
+        <a
+          [routerLink]="auth.isAuthenticated() ? authenticatedHome : '/login'"
+          class="inline-flex min-h-11 items-center gap-2 rounded-ui bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary-hover"
+        >
+          <ui-icon name="log-in" svgClass="h-4 w-4" />
+          {{ auth.isAuthenticated() ? 'Mi panel' : 'Ingresar' }}
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="relative overflow-hidden bg-secondary text-on-navy">
+      <div class="vc-hero-glow absolute inset-0" aria-hidden="true"></div>
+      <div class="vc-grid-pattern absolute inset-0 opacity-60" aria-hidden="true"></div>
+      <div class="relative mx-auto grid max-w-7xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:gap-10 lg:px-8 lg:py-24">
+        <div class="min-w-0 lg:col-span-7">
+          <span class="inline-flex items-center gap-2 rounded-full border border-on-navy-border bg-white/10 px-3 py-1.5 text-xs font-semibold text-on-navy">
+            <span class="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true"></span>
+            Prototipo académico · Blockchain aplicada a sistemas empresariales
+          </span>
+
+          <h1 class="mt-6 font-display text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
+            Tu decisión,<br class="hidden sm:block" />
+            registrada con <span class="text-accent">evidencia verificable</span>.
+          </h1>
+
+          <p class="mt-6 max-w-2xl text-base leading-relaxed text-on-navy-muted sm:text-lg">
+            VotoChain CIP digitaliza la elección del Colegio de Ingenieros del Perú con credenciales
+            intransferibles, voto único por cédula y conteo consultado directamente del contrato inteligente.
+            Sin custodiar tus claves y sin pedirte confianza ciega.
+          </p>
+
+          <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <ui-button variant="primary" size="lg" icon="log-in" (btnClick)="go(auth.isAuthenticated() ? authenticatedHome : '/login')">
+              {{ auth.isAuthenticated() ? 'Ir a mi panel' : 'Ingresar al portal electoral' }}
+            </ui-button>
+            <a
+              href="#proceso"
+              class="inline-flex min-h-12 items-center justify-center gap-2 rounded-ui border border-on-navy-border bg-white/5 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+            >
+              Conocer el proceso
+              <ui-icon name="arrow-right" svgClass="h-4 w-4" />
+            </a>
+          </div>
+
+          <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-on-navy-muted">
+            <span class="inline-flex items-center gap-1.5">
+              <ui-icon name="shield-check" svgClass="h-4 w-4 text-accent" />
+              Contrato como fuente de verdad
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <ui-icon name="key" svgClass="h-4 w-4 text-accent" />
+              Firmas desde tu billetera
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <ui-icon name="users" svgClass="h-4 w-4 text-accent" />
+              Datos de colegiados ficticios
+            </span>
+          </div>
+        </div>
+
+        <!-- Vista ilustrativa de credencial -->
+        <div class="min-w-0 lg:col-span-5">
+          <div class="relative mx-auto max-w-md rounded-card border border-on-navy-border bg-white/10 p-4 shadow-2xl backdrop-blur-sm sm:p-5">
+            <div class="rounded-card bg-surface p-5 text-foreground shadow-lg">
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                  <app-brand-mark [size]="34" />
+                  <div>
+                    <p class="text-xs font-bold text-foreground">VotoChain CIP</p>
+                    <p class="text-xs text-muted-foreground">Credencial electoral digital</p>
+                  </div>
+                </div>
+                <ui-badge label="Vista ilustrativa" variant="info" />
+              </div>
+
+              <div class="mt-5 rounded-card bg-secondary p-4 text-on-navy">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-semibold uppercase tracking-wider text-on-navy-muted">Convocatoria demo</span>
+                  <span class="inline-flex items-center gap-1.5 rounded-full border border-success-border bg-success-soft px-2.5 py-1 text-xs font-semibold text-success">
+                    <span class="h-1.5 w-1.5 rounded-full bg-success"></span>
+                    Abierta
+                  </span>
+                </div>
+                <p class="mt-2 text-base font-bold text-white sm:text-lg">Elección General CIP 2026</p>
+                <p class="mt-1 text-xs text-on-navy-muted">Tres cédulas · un voto por cada una</p>
+                <div class="mt-4 h-px w-full bg-on-navy-border"></div>
+                <div class="mt-4 grid grid-cols-3 gap-2 text-center">
+                  <div class="rounded-ui bg-white/10 px-2 py-2">
+                    <p class="text-xs text-on-navy-muted">Nacional</p>
+                    <p class="mt-0.5 text-xs font-bold text-white">1 voto</p>
+                  </div>
+                  <div class="rounded-ui bg-white/10 px-2 py-2">
+                    <p class="text-xs text-on-navy-muted">Departamental</p>
+                    <p class="mt-0.5 text-xs font-bold text-white">1 voto</p>
+                  </div>
+                  <div class="rounded-ui bg-white/10 px-2 py-2">
+                    <p class="text-xs text-on-navy-muted">Capítulo</p>
+                    <p class="mt-0.5 text-xs font-bold text-white">1 voto</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-4 space-y-2.5">
+                <div class="flex items-center gap-2.5 rounded-ui border border-border bg-surface-subtle px-3.5 py-3">
+                  <span class="flex h-8 w-8 items-center justify-center rounded-ui bg-primary-soft text-primary">
+                    <ui-icon name="wallet" svgClass="h-4 w-4" />
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <p class="text-xs font-semibold text-foreground">Billetera vinculada</p>
+                    <p class="truncate text-xs text-muted-foreground">Firma de desafío de un solo uso</p>
+                  </div>
+                  <ui-icon name="check-circle" svgClass="h-4 w-4 shrink-0 text-success" />
+                </div>
+                <div class="flex items-center gap-2.5 rounded-ui border border-border bg-surface-subtle px-3.5 py-3">
+                  <span class="flex h-8 w-8 items-center justify-center rounded-ui bg-primary-soft text-primary">
+                    <ui-icon name="shield-check" svgClass="h-4 w-4" />
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <p class="text-xs font-semibold text-foreground">Credencial SBT en cadena</p>
+                    <p class="truncate text-xs text-muted-foreground">Intransferible y verificada por el contrato</p>
+                  </div>
+                  <ui-icon name="check-circle" svgClass="h-4 w-4 shrink-0 text-success" />
+                </div>
+                <div class="flex items-center gap-2.5 rounded-ui border border-border bg-surface-subtle px-3.5 py-3">
+                  <span class="flex h-8 w-8 items-center justify-center rounded-ui bg-primary-soft text-primary">
+                    <ui-icon name="receipt" svgClass="h-4 w-4" />
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <p class="text-xs font-semibold text-foreground">Comprobante verificable</p>
+                    <p class="truncate text-xs text-muted-foreground">Hash, bloque y logIndex del evento</p>
+                  </div>
+                  <ui-icon name="arrow-right" svgClass="h-4 w-4 shrink-0 text-muted-foreground" />
+                </div>
+              </div>
+            </div>
+            <p class="mt-3 px-1 text-center text-xs text-on-navy-muted">
+              Representación visual del flujo; no corresponde a una elección oficial ni a datos reales.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pilares -->
+    <section class="border-b border-border bg-surface" aria-label="Pilares del sistema">
+      <div class="mx-auto grid max-w-7xl grid-cols-2 gap-x-6 gap-y-6 px-4 py-8 sm:px-6 lg:grid-cols-4 lg:px-8">
+        <div class="flex items-start gap-3">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-ui border border-primary-border bg-primary-soft text-primary">
+            <ui-icon name="list-ordered" svgClass="h-5 w-5" />
+          </span>
+          <div>
+            <p class="text-sm font-bold text-foreground">3 cédulas electorales</p>
+            <p class="mt-0.5 text-xs text-muted-foreground">Nacional, Departamental / Asamblea y Capítulo.</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-3">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-ui border border-primary-border bg-primary-soft text-primary">
+            <ui-icon name="check-square" svgClass="h-5 w-5" />
+          </span>
+          <div>
+            <p class="text-sm font-bold text-foreground">Un voto por cédula</p>
+            <p class="mt-0.5 text-xs text-muted-foreground">Incluye voto en blanco; el contrato bloquea duplicados.</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-3">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-ui border border-primary-border bg-primary-soft text-primary">
+            <ui-icon name="key" svgClass="h-5 w-5" />
+          </span>
+          <div>
+            <p class="text-sm font-bold text-foreground">Tu clave, tu billetera</p>
+            <p class="mt-0.5 text-xs text-muted-foreground">El frontend nunca recibe ni almacena claves privadas.</p>
+          </div>
+        </div>
+        <div class="flex items-start gap-3">
+          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-ui border border-primary-border bg-primary-soft text-primary">
+            <ui-icon name="shield-check" svgClass="h-5 w-5" />
+          </span>
+          <div>
+            <p class="text-sm font-bold text-foreground">Evidencia on-chain</p>
+            <p class="mt-0.5 text-xs text-muted-foreground">Estado, habilitación, credencial y conteo desde el contrato.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tres cédulas -->
+    <section id="cedulas" class="bg-canvas py-16 sm:py-20">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="max-w-2xl">
+          <p class="text-xs font-bold uppercase tracking-[0.18em] text-primary">Tres cédulas, una misma identidad</p>
+          <h2 class="mt-2 font-display text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+            Cada colegiado vota solo en las cédulas que le aplican
+          </h2>
+          <p class="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+            La interfaz muestra las cédulas según tu jurisdicción, pero la habilitación definitiva la valida el
+            contrato electoral. En cada una puedes elegir una lista o marcar voto en blanco.
+          </p>
+        </div>
+
+        <div class="mt-8 grid gap-5 md:grid-cols-3">
+          @for (kind of ballotKinds; track kind.kind; let index = $index) {
+            <ui-card
+              [title]="kind.title"
+              [subtitle]="'Cédula ' + (index + 1) + ' de 3'"
+              [icon]="kind.icon"
+              padding="lg"
+              variant="default"
+            >
+              <span card-actions>
+                <ui-badge label="Voto en blanco" variant="info" />
+              </span>
+              <p class="text-sm leading-relaxed text-muted-foreground">{{ kind.description }}</p>
+              <div class="mt-4 flex items-start gap-2 rounded-ui border border-border bg-surface-subtle px-3.5 py-3">
+                <ui-icon name="info" svgClass="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <p class="text-xs text-muted-foreground">{{ kind.scopeHint }}</p>
+              </div>
+            </ui-card>
+          }
+        </div>
+      </div>
+    </section>
+
+    <!-- Proceso -->
+    <section id="proceso" class="border-y border-border bg-surface py-16 sm:py-20">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+          <div class="max-w-2xl">
+            <p class="text-xs font-bold uppercase tracking-[0.18em] text-primary">Cómo funciona</p>
+            <h2 class="mt-2 font-display text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+              Del acceso al comprobante en cuatro pasos
+            </h2>
+          </div>
+          <p class="max-w-md text-sm text-muted-foreground">
+            El backend gestiona identidad y metadatos; la billetera del votante firma el voto directamente
+            contra el contrato. El servidor no recibe tu selección.
+          </p>
+        </div>
+
+        <ol class="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          @for (step of steps; track step.number) {
+            <li class="relative rounded-card border border-border bg-canvas p-5">
+              <div class="flex items-center justify-between gap-3">
+                <span class="flex h-11 w-11 items-center justify-center rounded-card bg-primary text-primary-foreground shadow-xs">
+                  <ui-icon [name]="step.icon" svgClass="h-5 w-5" />
+                </span>
+                <span class="font-display text-2xl font-bold text-primary/25" aria-hidden="true">{{ step.number }}</span>
+              </div>
+              <h3 class="mt-4 text-base font-bold text-foreground">{{ step.title }}</h3>
+              <p class="mt-1.5 text-sm leading-relaxed text-muted-foreground">{{ step.description }}</p>
+            </li>
+          }
+        </ol>
+      </div>
+    </section>
+
+    <!-- Transparencia y límites -->
+    <section id="transparencia" class="bg-canvas py-16 sm:py-20">
+      <div class="mx-auto grid max-w-7xl gap-6 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
+        <div class="min-w-0 lg:col-span-6">
+          <div class="h-full rounded-card border border-border bg-surface p-6 shadow-xs sm:p-8">
+            <div class="flex items-center gap-3">
+              <span class="flex h-11 w-11 items-center justify-center rounded-card border border-success-border bg-success-soft text-success">
+                <ui-icon name="shield-check" svgClass="h-5 w-5" />
+              </span>
+              <div>
+                <p class="text-xs font-bold uppercase tracking-[0.16em] text-success">Qué sí garantiza este MVP</p>
+                <h2 class="mt-0.5 font-display text-2xl font-bold text-foreground">Verificabilidad y voto único</h2>
+              </div>
+            </div>
+            <ul class="mt-6 space-y-4" role="list">
+              <li class="flex items-start gap-3">
+                <ui-icon name="check-circle" svgClass="mt-0.5 h-5 w-5 shrink-0 text-success" />
+                <div>
+                  <p class="text-sm font-semibold text-foreground">Padrón y habilitación con evidencia</p>
+                  <p class="mt-0.5 text-sm text-muted-foreground">Cada alta o cambio de habilitación queda asociado a una transacción y evento auditable.</p>
+                </div>
+              </li>
+              <li class="flex items-start gap-3">
+                <ui-icon name="check-circle" svgClass="mt-0.5 h-5 w-5 shrink-0 text-success" />
+                <div>
+                  <p class="text-sm font-semibold text-foreground">Un solo voto por elector, elección y cédula</p>
+                  <p class="mt-0.5 text-sm text-muted-foreground">La restricción vive en el contrato, no solo en la interfaz; un doble intento revierte.</p>
+                </div>
+              </li>
+              <li class="flex items-start gap-3">
+                <ui-icon name="check-circle" svgClass="mt-0.5 h-5 w-5 shrink-0 text-success" />
+                <div>
+                  <p class="text-sm font-semibold text-foreground">Conteo obtenido del Smart Contract</p>
+                  <p class="mt-0.5 text-sm text-muted-foreground">Los totales y la participación se leen de la cadena; no se inventan en la base de datos.</p>
+                </div>
+              </li>
+              <li class="flex items-start gap-3">
+                <ui-icon name="check-circle" svgClass="mt-0.5 h-5 w-5 shrink-0 text-success" />
+                <div>
+                  <p class="text-sm font-semibold text-foreground">Credencial electoral intransferible</p>
+                  <p class="mt-0.5 text-sm text-muted-foreground">Soulbound token (ERC-721/ERC-5192 según el contrato) sin datos personales en cadena.</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="min-w-0 lg:col-span-6">
+          <div class="h-full rounded-card border border-warning-border bg-warning-soft p-6 sm:p-8">
+            <div class="flex items-center gap-3">
+              <span class="flex h-11 w-11 items-center justify-center rounded-card border border-warning-border bg-surface text-warning">
+                <ui-icon name="eye" svgClass="h-5 w-5" />
+              </span>
+              <div>
+                <p class="text-xs font-bold uppercase tracking-[0.16em] text-warning">Límites que debes conocer</p>
+                <h2 class="mt-0.5 font-display text-2xl font-bold text-foreground">Sin anonimato fuerte en esta versión</h2>
+              </div>
+            </div>
+
+            <div class="mt-6">
+              <ui-alert
+                tone="warning"
+                icon="alert-triangle"
+                title="El voto EVM convencional puede revelar tu preferencia"
+                message="La billetera que firma la transacción y la opción registrada quedan vinculadas en datos públicos de la cadena. Este MVP no implementa cifrado del voto, pruebas de conocimiento cero ni nullifiers anónimos; no debe presentarse como voto secreto."
+              />
+            </div>
+
+            <ul class="mt-5 space-y-3 text-sm text-foreground" role="list">
+              <li class="flex items-start gap-2.5">
+                <ui-icon name="info" svgClass="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                <span>Los colegiados, listas y candidatos son <strong>datos ficticios de prueba</strong>; no hay integración con el padrón oficial del CIP.</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <ui-icon name="info" svgClass="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                <span>La cadena puede exponer resultados parciales mientras la elección está abierta, aunque la interfaz no los destaque.</span>
+              </li>
+              <li class="flex items-start gap-2.5">
+                <ui-icon name="info" svgClass="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                <span>Es un prototipo académico en red local o testnet EVM; no es apto para una elección real ni reemplaza un proceso oficial.</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA final -->
+    <section class="bg-surface pb-16 sm:pb-20">
+      <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div class="relative overflow-hidden rounded-card bg-secondary px-6 py-10 text-on-navy sm:px-10 sm:py-12">
+          <div class="vc-hero-glow absolute inset-0 opacity-80" aria-hidden="true"></div>
+          <div class="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <div class="max-w-2xl">
+              <p class="text-xs font-bold uppercase tracking-[0.18em] text-accent">Participa en la demo</p>
+              <h2 class="mt-2 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
+                Revisa tu credencial, elige y verifica tu comprobante
+              </h2>
+              <p class="mt-3 text-sm leading-relaxed text-on-navy-muted sm:text-base">
+                Ingresa con una cuenta de demostración según tu rol: votante, administrador electoral o
+                personero/auditor. Si el entorno aún no tiene backend, la interfaz lo indicará claramente.
+              </p>
+            </div>
+            <div class="flex shrink-0 flex-col gap-3 sm:flex-row lg:flex-col">
+              <ui-button variant="primary" size="lg" icon="log-in" (btnClick)="go(auth.isAuthenticated() ? authenticatedHome : '/login')">
+                {{ auth.isAuthenticated() ? 'Ir a mi panel' : 'Ingresar al portal' }}
+              </ui-button>
+              <a
+                href="https://github.com/conecta-labs/votochain-cip"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex min-h-12 items-center justify-center gap-2 rounded-ui border border-on-navy-border bg-white/5 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+              >
+                Ver repositorio
+                <ui-icon name="external-link" svgClass="h-4 w-4" />
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-border bg-surface">
+    <div class="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:flex-row lg:items-start lg:justify-between lg:px-8">
+      <div class="max-w-xl">
+        <div class="flex items-center gap-2.5">
+          <app-brand-mark [size]="32" />
+          <span class="text-sm font-bold text-foreground">VotoChain CIP</span>
+        </div>
+        <p class="mt-3 text-xs leading-relaxed text-muted-foreground">
+          Proyecto académico de Blockchain Aplicado a Sistemas Empresariales. No es una elección oficial del
+          Colegio de Ingenieros del Perú. Los datos institucionales, colegiados y listas son ficticios.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-x-6 gap-y-2 text-xs font-semibold text-muted-foreground">
+        <a href="#cedulas" class="transition-colors hover:text-primary">Tres cédulas</a>
+        <a href="#proceso" class="transition-colors hover:text-primary">Cómo funciona</a>
+        <a href="#transparencia" class="transition-colors hover:text-primary">Transparencia y límites</a>
+        <a routerLink="/login" class="transition-colors hover:text-primary">Acceso electoral</a>
+      </div>
+    </div>
+    <div class="border-t border-border">
+      <div class="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-4 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+        <span>© 2026 VotoChain CIP · Prototipo académico</span>
+        <span>Construido con Angular 22 y Conecta UI</span>
+      </div>
+    </div>
+  </footer>
+</div>
